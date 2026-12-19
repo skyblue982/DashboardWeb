@@ -1,0 +1,27 @@
+.room-grid .lease-link{display:block;margin-top:3px;background:#e6f4eb;color:var(--green);font:600 13px Thai,sans-serif;border:0;border-radius:6px;padding:.25em .65em;white-space:nowrap}
+.room-grid .lease-link.pending{background:#fff0d7;color:#914b00}
+.room-grid .lease-link:hover{background:#d4eadc}
+#leaseDialog{width:min(94vw,530px);max-height:90dvh;color:var(--ink);border:none;border-radius:18px;padding:clamp(16px,4vw,26px);font:16px Thai,sans-serif}
+#leaseDialog::backdrop{background:#05281e80;backdrop-filter:blur(3px)}
+#leaseDialog h2{font-size:23px;color:var(--green);margin:0 0 14px}
+.lease-history{max-height:155px;overflow:auto;background:#eef6ef;border-radius:10px;margin-bottom:16px;padding:4px 14px}
+.lease-history article{display:grid;gap:2px;padding:9px 0;font-size:14px}
+.lease-history article+article{border-top:1px solid #d7e5da}
+#leaseDialog label{display:grid;gap:4px;font-weight:600;font-size:14px;min-width:0}
+#leaseDialog :is(input:not([type=date]),select){border:1px solid #bbcdc0;border-radius:7px;padding:.55em .7em;width:100%;min-width:0;font:400 16px Thai,sans-serif;background:white;color:inherit}
+#leaseDialog .date-field input[type=text]{padding-right:2.2em}
+#leaseDialog fieldset{border:none;padding:0;margin:12px 0 0;min-width:0}
+#leaseDialog fieldset:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#leaseDialog .wide{grid-column:1/-1;margin:0}
+#leaseDialog footer{display:flex;justify-content:end;gap:12px;margin-top:14px}
+#leaseDialog button{font:inherit;border:0;background:#eef4ed;padding:.5em 1.4em;border-radius:8px}
+#leaseDialog button[type=submit]{background:var(--green);color:white}
+#leaseDialog [role=alert]{color:#ad3024}
+.lease-hint,.lease-history small,.fee-line small{color:#53685b;font-size:14px}
+#payments [data-commission][aria-checked=mixed]{--bill:#ca6600}
+#payments [aria-checked=mixed] .commission-status{color:#a75000}
+.fee-line{border-top:1px solid #dce6de;padding-top:12px}
+.fee-line small{display:block;margin-bottom:8px}
+.fee-summary{background:#e9f4eb;color:var(--green);padding:12px;border-radius:10px}
+#payDialog{max-height:90dvh}
+@media(max-width:380px){#leaseDialog fieldset:not([hidden]){grid-template-columns:1fr}}

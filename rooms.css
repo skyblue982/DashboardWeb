@@ -1,0 +1,88 @@
+#transactions:has([data-entry-panel="room-management"].active) .ledger-title{display:none}
+#transactions{padding:1.5% 1.8%;--line:#dce5e0}
+.room-toolbar,.ledger-title,#roomConfirm footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.room-toolbar h2,.ledger-title h2{font-size:clamp(28px,2.5vw,46px);color:#013e29;margin:0 .4em 0 0}
+.room-toolbar :is(input,select,button),#roomConfirm button{font:inherit;background:white;border:1px solid #adc0b6;border-radius:9px;padding:.55em .8em;width:auto;min-width:0;color:#173f2d}
+.room-toolbar{font-size:clamp(15px,1.08vw,19px);margin-bottom:8px}
+.room-toolbar button,#roomConfirm button{font-weight:600}
+.room-toolbar #openOwnerModal{margin-left:auto}
+.room-toolbar #openRoomModal,#roomConfirm #saveRoom,#transactions .entry-tab.active{background:var(--green);color:white;border-color:var(--green)}
+.room-grid{overflow:auto;max-height:74dvh;border:1px solid var(--line);border-radius:12px;background:white}
+.room-grid table{border-collapse:separate;border-spacing:0;font-size:clamp(14px,1vw,18px)}
+.room-grid :is(th,td){padding:.48em .4em;color:var(--ink);font-size:inherit;vertical-align:middle}
+.room-grid thead th{position:sticky;top:0;z-index:2;white-space:nowrap;background:var(--green);color:white;padding:.8em}
+.room-grid th:first-child{position:sticky;left:0;padding-inline:.9em;min-width:7em;max-width:9em;overflow-wrap:anywhere}
+.room-grid thead th:first-child{z-index:3}
+.room-grid tbody th{background:white;z-index:1}
+.room-grid tbody tr:is(:hover,:focus-within)>*{background:#f1f8f2}
+:is(.room-grid,.ledger-table) tbody tr.room-divider td{background:#e3f1e6;border-top:2px solid #8db69b;color:var(--green);font-weight:700;padding:.6em 0}
+.room-divider span{position:sticky;left:0;padding-inline:.9em}
+.room-grid :is(input,select){width:100%;min-width:8em;font:inherit;color:#14291e;background:#fff;border:1px solid #dce5df;border-radius:7px;padding:.45em;outline:none}
+.room-grid [data-key=tenant_name]{min-width:10em}
+.room-grid [type=date],.room-grid [type=month]{min-width:9.5em}
+.room-grid [data-key=usage_type]{min-width:6.6em}
+.room-grid [type=number]{text-align:right}
+.room-grid :is(input,select):focus{border-color:#137749;box-shadow:0 0 0 3px #13774920}
+.room-grid input:disabled{background:#f2f3f1;color:#9ea8a3}
+.remove-room{padding:7px;border:none;border-radius:8px;color:#ae433d;background:transparent}
+.remove-room:hover{background:#feece9}
+.remove-room svg{display:block;width:19px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none}
+.owner-fold{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+.owner-fold summary{cursor:pointer;color:var(--green);font-weight:600}
+#ownerDeleteList{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px}
+#roomConfirm{border:none;border-radius:18px;padding:24px;width:min(94vw,460px);color:var(--ink);box-shadow:0 20px 70px #00291844}
+#roomConfirm::backdrop,#paySuccess::backdrop{background:#05281e72;backdrop-filter:blur(3px)}
+#roomConfirm h2{color:var(--green);margin:0;font-size:24px}
+#roomPrompt{margin:4px 0 18px}
+#roomChanges{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#roomChanges div{padding:14px;background:#f2f3f1;border-radius:10px;overflow-wrap:anywhere;font-weight:600}
+#roomChanges div:nth-child(even){background:#e4f5e9;color:var(--green)}
+#roomChanges small{display:block;font-weight:400;color:#586d61;margin-bottom:5px}
+#roomConfirm footer{justify-content:flex-end;margin-top:20px}
+#roomConfirm button:disabled{opacity:.5}
+#roomError{color:#aa322c}
+#transactions .eyebrow{display:none}
+#transactions .panel{border-radius:14px;background:white;border:1px solid var(--line);box-shadow:none;padding:20px}
+#transactions .panel h3{color:var(--green);font-size:21px}
+#transactions .entry-tabs{gap:0;background:white;border:1px solid #bbcfc4;border-radius:9px;overflow:hidden}
+#transactions .entry-tab{border:none;border-radius:0;background:white;padding:10px 24px;font-size:16px}
+#transactions .entry-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#transactions .entry-form>*{grid-column:1/-1}
+#transactions .entry-form>label:is(:nth-child(2),:nth-child(3)){grid-column:auto}
+#transactions .entry-form :is(input:not([type=checkbox]),select){border:1px solid #cddbd3;background:#fff;border-radius:8px;font-size:16px;min-width:0}
+#transactions .entry-form button{background:var(--green);border-radius:9px}
+#transactions .management-list{max-height:52dvh;overflow:auto}
+#transactions .management-item{background:white;border:0;border-bottom:1px solid var(--line);border-radius:0}
+@media(min-width:961px){
+ #transactions .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #transactions .form-grid>.panel:first-child,
+ #transactions [data-entry-panel="capital"] .panel{grid-column:1/-1}
+ #transactions .form-grid>.panel-span-2{grid-column:auto}
+ #transactions .entry-form{grid-template-columns:2fr 1fr 1.2fr 1.5fr;align-items:end}
+ #transactions .entry-form>label:nth-child(-n+4){grid-column:auto}
+ #transactions .entry-form>label:nth-child(5){grid-column:1/3}
+ #capitalForm.entry-form>label:nth-child(6){grid-column:3}
+ #transactions .entry-form>button{grid-column:4;grid-row:2;min-height:46px}
+ #transactions #expenseForm .checkbox-row{grid-column:3;align-self:center}
+ #transactions .entry-form .recurring-fields{grid-column:1/3}
+ #transactions .entry-form label{min-width:0}
+ #transactions .entry-form :is(input,select){max-width:100%}
+}
+@media(max-width:760px){
+ #transactions{padding:14px 3%}
+ .room-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .room-toolbar h2,#roomSearch{grid-column:1/-1}
+ .room-toolbar #openOwnerModal{margin:0}
+ .room-grid :is(input,select){font-size:16px}
+ .room-grid th:first-child{min-width:6em}
+ #transactions .panel{padding:13px}
+ #transactions .entry-tab{padding:8px 14px}
+}
+.date-field{position:relative;display:block;min-width:0}
+.date-field input[type=text],#payments .date-field input[type=text]{width:100%;padding-right:2.25em}
+.room-grid .date-field input[type=text]{min-width:9.5em}
+.date-field::after{content:"";position:absolute;right:.65em;top:50%;transform:translateY(-50%);width:1.05em;height:1.05em;pointer-events:none;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23004a2b' stroke-width='1.8'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 2v6m10-6v6M3 11h18'/%3E%3C/svg%3E")}
+body .date-field input:is([type=date],[type=month]),#payments .date-field input[type=month]{position:absolute;inset:0 0 0 auto;width:2.2em;min-width:0;height:100%;padding:0;opacity:0;cursor:pointer}
+.date-field input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.date-field:has(:focus-visible)::after{outline:2px solid #137749;outline-offset:3px}
+.date-field:has(:disabled)::after{opacity:.4}

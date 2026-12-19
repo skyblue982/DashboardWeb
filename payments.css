@@ -1,0 +1,129 @@
+.mast nav{gap:min(2.2vw,40px)}
+.mast nav a{padding-inline:.25em}
+#payments{--line:#d9e1dc;--control:#aab9b2;padding:1.6% 1.8% 3%;font-size:clamp(15px,1.28vw,22px)}
+#payments :is(button,input,select){font:inherit;color:inherit}
+#payments button{background:none;border:0;padding:0}
+#payments button:disabled{opacity:.5;cursor:default}
+.pay-title,.pay-tools,.pay-key,.pay-key span,.pay-switch,#payDialog footer,#payDialog fieldset{display:flex;align-items:center;gap:.7em}
+.pay-title{justify-content:space-between}
+.pay-title h2{font-size:clamp(30px,3.25vw,56px);margin:0;color:#013e29;letter-spacing:-.03em}
+#payments :is(select,input:not([type=checkbox]),.pay-switch){background:white;border:1px solid var(--control);border-radius:9px;min-width:0;padding:.42em .72em}
+#payments .pay-switch{gap:0;overflow:hidden;padding:0}
+#payments .pay-switch button{padding:.48em 1em;white-space:nowrap;font-weight:600}
+#payments :is(button[aria-pressed=true],button.commit){color:white;background:var(--green)}
+.pay-tools{margin:1.2em 0;flex-wrap:wrap}
+.pay-tools select{max-width:28%}
+#paySearch{margin-left:auto;width:25%}
+.pay-key{gap:1.6em;flex-wrap:wrap;margin-bottom:1em}
+.pay-key span{gap:.5em}
+.pay-key span:nth-child(4){padding-left:1.4em;border-left:1px solid #aaa}
+.pay-key span:nth-child(n+4) i{color:#16241c!important}
+.bill-dot{display:inline-block;width:1em;height:1em;border-radius:50%;border:1.8px solid currentColor;flex:none}
+.bill-dot.paid{background:currentColor}
+.pay-key .bill-dot{width:.94em;height:.94em}
+.pay-scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:white;max-height:74dvh}
+.pay-scroll table{border-collapse:separate;border-spacing:0;white-space:nowrap}
+.pay-scroll :is(th,td){padding:0;text-align:center;font-size:clamp(14px,1.2vw,21px);color:#15231d;background:white;border:0}
+.pay-scroll tr.group-start>*{border-top:1px solid var(--line)}
+.pay-scroll thead th{position:sticky;top:0;z-index:3;background:var(--green);color:white;padding:.74em .3em}
+.pay-scroll th:first-child{position:sticky;left:0;z-index:2;text-align:left;padding-inline:.9em}
+.pay-scroll thead th:first-child{z-index:5}
+.pay-scroll .pay-day{display:block;color:#456b59;font-size:max(13px,.78em);line-height:1.35;font-weight:500;white-space:nowrap}
+#payments:not(.detailed) .pay-rate{min-height:1.6em;padding-block:0}
+#payments:not(.detailed) .pay-day{padding:0 .4em .35em}
+.pay-scroll tr:hover>*{background:#f2faf4}
+#payments .pay-cell,#payments .pay-rate{display:flex;align-items:center;justify-content:center;gap:.28em;min-height:2.65em;width:100%;padding:.25em .42em;border-radius:5px}
+#payments [data-commission]{--bill:var(--green);display:grid;justify-items:center;gap:.15em;width:100%;padding:.25em .5em;border-radius:5px}
+.commission-status{display:flex;align-items:center;gap:.32em;white-space:nowrap;color:var(--green);font-weight:600;line-height:1.2}
+#payments .pay-cell:hover,#payments .pay-rate:hover,#payments [data-commission]:hover{background:#def2e5}
+#payments .pay-rate svg{width:.95em;stroke:currentColor;fill:none;stroke-width:2}
+#payments.detailed .pay-scroll :is(th,td){font-size:clamp(14px,1.05vw,19px)}
+#payments.detailed .pay-rate{font-weight:400;justify-content:start;padding:0;min-height:1.6em}
+#payments.detailed .pay-scroll td{border-bottom:1px solid #ebefeb}
+#payments.detailed .group-start>*{border-top-color:#a6b8ac}
+#payments.detailed .pay-cell{min-height:2.4em}
+.pay-scroll .pay-type{text-align:left;padding:0 .65em;position:static}
+.pay-type i{margin-right:.42em;width:.75em;height:.75em}
+.tick{display:inline-grid;place-items:center;width:1.18em;height:1.18em;border:1px solid #91a398;border-radius:.22em;line-height:1;font-weight:700}
+.tick.checked{background:var(--bill);border-color:var(--bill);color:white}
+#payNotice:not(:empty){padding:.55em 1em;margin-bottom:1em;background:#edf4e7;border-radius:8px;font-size:.86em}
+#payDialog{width:min(94vw,460px);border:0;border-radius:20px;padding:24px;color:var(--ink);font-size:16px;box-shadow:0 18px 90px #00221440}
+#payDialog::backdrop{background:#05281e72;backdrop-filter:blur(3px)}
+#paySuccess{width:min(340px,90vw);border:0;border-radius:20px;padding:30px 20px;text-align:center;color:var(--green);box-shadow:0 18px 60px #00221433}
+#paySuccess::backdrop{background:#05281e66;backdrop-filter:blur(3px)}
+#paySuccess svg{width:62px;background:#e1f5e7;border-radius:50%;fill:none;stroke:#148447;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#paySuccess h2{font-size:24px;margin:10px 0 4px}
+#paySuccess p{font-size:16px;color:#52695d;margin:0}
+#payCountdown b{color:var(--green);font-variant-numeric:tabular-nums}
+#paySuccess button{border:0;font-family:inherit;margin-top:18px;min-width:120px;min-height:44px;padding:8px 24px;border-radius:9px;background:var(--green);color:white;font-size:16px;font-weight:600}
+#paySuccess button:hover{background:#146342}
+#payDialog h2{margin:0;color:var(--green);font-size:23px}
+#payDialog p{color:#53685b;font-size:14px;margin:10px 0 16px}
+#payDialog fieldset,#payDialog form>label{margin:0 0 10px;padding:0;border:0;min-width:0;display:grid;grid-template-columns:1fr 55%;align-items:center}
+#payDialog input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:var(--bill);margin:0 10px 0 0}
+#payDialog input:disabled{opacity:.48}
+#payDialog footer{justify-content:end;margin-top:20px}
+#payments #payDialog footer button{padding:9px 22px;border-radius:9px;font-weight:600}
+#payments #payDialog .cancel{background:#f1f4ef}
+.pay-error,#payDialog .commission-effect.removing{color:#ac3222}
+@media(max-width:1050px){
+ .mast nav{gap:.65vw;font-size:1.5vw}
+ .mast .wordmark{font-size:2vw}
+ #paySearch{flex:1}
+}
+@media(max-width:760px){
+ .mast nav{font-size:clamp(13px,3.4vw,17px);gap:12px;overflow:auto}
+ .mast .wordmark{font-size:17px}
+ #payments{padding:16px 3%}
+ .pay-title{align-items:start;flex-direction:column}
+ #payments .pay-switch{width:100%}
+ .pay-switch button{flex:1}
+ .pay-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+ .pay-tools select,#paySearch{width:100%;max-width:none}
+ .pay-key{font-size:13px;gap:.65em}
+ .pay-key span:nth-child(4){padding-left:.65em}
+ .pay-scroll th:first-child{padding-inline:.5em}
+ #payments .pay-cell{min-height:44px;gap:6px}
+ .pay-scroll .pay-type{position:static}
+ #payDialog{padding:18px}
+}
+
+#payments .pay-switch{padding:0}
+#payments .pay-tools select{width:auto}
+#payments .pay-tools input{width:min(29%,420px)}
+#payments .pay-tools select:first-child{min-width:10em}
+#payments .pay-type{color:#12271e}
+#payments .pay-scroll thead th{background:var(--green)}
+#payments .pay-scroll thead th:nth-child(2){z-index:4}
+#payments .pay-scroll tbody tr:first-child>*{border-top:none}
+#payments .pay-scroll button:focus-visible{outline:2px solid #146645;outline-offset:-3px}
+#payments .pay-switch button{display:flex;align-items:center;justify-content:center;gap:.55em}
+.pay-switch svg{width:1.1em;height:1.1em;fill:currentColor}
+@media(max-width:760px){
+ #payments .pay-tools :is(select,input){width:100%;min-width:0}
+ #payments .pay-tools select:first-child{min-width:0}
+ #payments .pay-tools input:last-child:nth-child(5){grid-column:auto}
+ .mast nav{gap:1.2vw;font-size:clamp(11px,3.4vw,17px)}
+ .mast nav a{padding-inline:0}
+}
+
+@media (min-width: 1000px) {
+  #payments {padding-top:1.1%;font-size:clamp(14px,1.2vw,21px)}
+  .pay-toolbar {
+    display:grid;
+    grid-template-columns:auto repeat(4,max-content) 1fr auto;
+    align-items:center;
+    gap:.75em .65em;
+    margin-bottom:.85em;
+  }
+  .pay-title,.pay-tools {display:contents}
+  .pay-title h2 {font-size:2.25em;line-height:1.25;margin-right:.65em}
+  #payments .pay-toolbar select {max-width:none;height:2.6em}
+  #payments .pay-toolbar .pay-switch {grid-area:1 / 7;padding:0}
+  .pay-key {grid-area:2 / 1 / 3 / 7;margin:0;font-size:.95em}
+  #payments .pay-tools #paySearch {grid-area:2 / 7;width:100%;height:2.6em}
+}
+@media (min-width:1000px) and (max-width:1150px) {
+  #payments .pay-switch button {padding-inline:.65em}
+  .pay-title h2 {font-size:2em;margin-right:.2em}
+}

@@ -1,0 +1,134 @@
+const roomSearch = document.querySelector("#roomSearch");
+const roomConfirm = document.querySelector("#roomConfirm");
+const saveRoom = document.querySelector("#saveRoom");
+const roomError = document.querySelector("#roomError");
+const fields = {
+  owner_id:["เจ้าของห้อง","select"],
+  tenant_name:["ชื่อผู้เช่า","text"],
+  usage_type:["การใช้งาน","select"],
+  contract_start_date:["เริ่มสัญญา","date"],
+  contract_end_date:["สิ้นสุดสัญญา","date"],
+  rent_start_date:["เริ่มปล่อยเช่า","month"],
+  deposit_amount:["ค่ามัดจำ","number"],
+  notes:["หมายเหตุ","text"]
+};
+const roomUsage = {rental:"ปล่อยเช่า",owner_use:"อยู่เอง"};
+let pendingEdit=null;
+
+function renderRoomGrid(){
+  managementOwnerFilter.options[0].textContent="เจ้าของทั้งหมด";
+  const query=roomSearch.value.trim().toLowerCase();
+  const rooms=getManagedRooms().filter(r=>[r.room_code,r.tenant_name].some(s=>s?.toLowerCase().includes(query)));
+  const options={owner_id:state.owners.map(o=>[o.id,o.name]),usage_type:Object.entries(roomUsage)};
+  function roomRow(room){
+    const code=escapeHtml(room.room_code);
+    const controls=Object.entries(fields).map(([key,[label,type]])=>{
+      const value=type==="month"?room[key]?.slice(0,7)??"":room[key]??"";
+      const lease=room.room_leases.at(-1);
+      const managed=lease&&lease.source!=="legacy"&&key.startsWith("contract_");
+      const attrs=`data-key="${key}" aria-label="${label} ${code}"`+(managed?' disabled title="ช่วงวันที่ตามประวัติสัญญา"':"");
+      const input=type==="select"
+        ? `<select ${attrs}>${options[key].map(([id,name])=>`<option value="${escapeHtml(id)}" ${id===value?"selected":""}>${escapeHtml(name)}</option>`).join("")}</select>`
+        : `<input ${attrs} type="${type}" value="${escapeHtml(value)}" placeholder="—" ${type==="number"?'min="0" step="0.01"':""} ${type==="month"&&room.usage_type==="owner_use"?"disabled":""}>`;
+      return `<td>${input}</td>`;
+    }).join("");
+    return `<tr data-id="${room.id}"><th scope="row">${code}${isRentalRoom(room)?leaseButton(room):""}</th>${controls}<td><button class="remove-room" data-room-id="${room.id}" data-room-code="${code}" aria-label="ลบห้อง ${code}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></td></tr>`;
+  }
+  const rentals=rooms.filter(isRentalRoom);
+  const own=rooms.filter(room=>!isRentalRoom(room));
+  const divider=rentals.length && own.length
+    ? `<tr class="room-divider"><td colspan="10"><span>อยู่เอง · ${own.length} ห้อง</span></td></tr>`
+    : "";
+  roomDeleteList.innerHTML=rentals.map(roomRow).join("")+divider+own.map(roomRow).join("")
+    ||'<tr><td colspan="10">ไม่พบห้องที่ตรงกับเงื่อนไข</td></tr>';
+  setupDateFields(roomDeleteList);
+}
+roomSearch.oninput=renderRoomGrid;
+function restoreField(input){
+  input.value=input.tagName==="SELECT"?[...input.options].find(o=>o.defaultSelected)?.value:input.defaultValue;
+  input.syncDisplay?.();
+}
+function displayField(key,value){
+  if(value==null||value==="")return "ยังไม่ระบุ";
+  if(key==="owner_id")return state.owners.find(o=>o.id===value)?.name??"—";
+  if(key==="usage_type")return roomUsage[value];
+  if(key==="deposit_amount")return money(Number(value))+" บาท";
+  if(key==="rent_start_date")return value.slice(0,7).split("-").reverse().join("/");
+  if(fields[key][1]==="date")return value.split("-").reverse().join("/");
+  return value;
+}
+function finishEdit(input){
+  const key=input.dataset.key;
+  if(!key||pendingEdit||!input.isConnected)return;
+  const room=state.rooms.find(r=>r.id===input.closest("tr").dataset.id);
+  let value=input.value.trim()||null;
+  if(!input.validity.valid){input.reportValidity();return}
+  if(key==="deposit_amount"&&value!==null)value=Number(value);
+  if(key==="rent_start_date"&&value){
+    if(room[key]?.slice(0,7)===value)return;
+    value+="-01";
+  }
+  if(value===(room[key]??null)){restoreField(input);return}
+  const patch={[key]:value};
+  if(key==="usage_type"&&value==="owner_use"&&room.rent_start_date)patch.rent_start_date=null;
+  const changed={...room,...patch};
+  const invalid=key.startsWith("contract_")&&changed.contract_start_date&&changed.contract_end_date&&changed.contract_start_date>changed.contract_end_date;
+  pendingEdit={room,patch,input};
+  document.querySelector("#roomPrompt").textContent="ห้อง "+room.room_code+" · "+fields[key][0];
+  document.querySelector("#roomChanges").innerHTML=Object.keys(patch).map(k=>`
+    <div><small>${k===key?"ค่าเดิม":fields[k][0]}</small>${escapeHtml(displayField(k,room[k]))}</div>
+    <div><small>ค่าใหม่</small>${escapeHtml(displayField(k,patch[k]))}</div>`).join("");
+  roomError.textContent=invalid?"วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มต้น":"";
+  saveRoom.disabled=!!invalid;
+  roomConfirm.showModal();
+}
+roomDeleteList.addEventListener("keydown",e=>{
+  if(!e.target.dataset.key||e.isComposing)return;
+  if(e.key==="Escape"){restoreField(e.target);e.target.blur()}
+  if(e.key==="Enter"){e.preventDefault();finishEdit(e.target)}
+});
+roomDeleteList.addEventListener("focusout",e=>finishEdit(e.target));
+roomDeleteList.addEventListener("change",e=>{
+  if(e.target.matches('select, input[type="date"], input[type="month"]'))finishEdit(e.target);
+});
+const discardRoom=document.querySelector("#discardRoom");
+function discardEdit(){
+  if(!pendingEdit||discardRoom.disabled)return;
+  restoreField(pendingEdit.input);
+  pendingEdit=null;
+  roomConfirm.close();
+}
+discardRoom.onclick=discardEdit;
+roomConfirm.oncancel=e=>{e.preventDefault();discardEdit()};
+saveRoom.onclick=async()=>{
+  if(!pendingEdit||saveRoom.disabled)return;
+  const {room,patch}=pendingEdit;
+  discardRoom.disabled=saveRoom.disabled=true;
+  saveRoom.textContent="กำลังบันทึก…";
+  try{
+    let q=supabaseClient.from("rooms").update(patch).eq("id",room.id);
+    const guard=new Set(Object.keys(patch));
+    if(Object.keys(patch).some(k=>k.startsWith("contract_"))){
+      guard.add("contract_start_date");guard.add("contract_end_date");
+    }
+    if(guard.has("rent_start_date"))guard.add("usage_type");
+    for(const k of guard)q=room[k]==null?q.is(k,null):q.eq(k,room[k]);
+    const {data,error}=await q.select("id,room_leases(*)").maybeSingle();
+    if(error)throw error;
+    if(!data)throw Error("ข้อมูลห้องอาจเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่");
+    Object.assign(room,patch);
+    room.room_leases=data.room_leases.sort((a,b)=>a.starts.localeCompare(b.starts));
+    room.owner_name=state.owners.find(o=>o.id===room.owner_id)?.name??"-";
+    roomConfirm.close();
+    pendingEdit=null;
+    document.dispatchEvent(new Event("room-saved"));
+    renderAll();
+    document.dispatchEvent(new Event("portfolio-loaded"));
+  }catch(error){
+    roomError.textContent="บันทึกไม่สำเร็จ "+error.message;
+  }finally{
+    discardRoom.disabled=saveRoom.disabled=false;
+    saveRoom.textContent="ยืนยันบันทึก";
+  }
+};
+
