@@ -86,6 +86,82 @@ function drawDashboard() {
   el("#counts").title = "สถานะเดือน "+end+" ตามสัญญาหรือยอดค่าเช่า หากยืนยันไม่ได้จะแสดงรอยืนยัน";
   el("#statuses").innerHTML = visible.map((name,i)=>`<button data-index="${i}">${name}  ${totals[i]}</button>`).join("");
   drawTable();
+  if (!el("#monthlyReport").hidden) drawMonthlyReport();
+}
+
+el("#overviewSwitch").onclick = event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const monthly = button.hasAttribute("aria-controls");
+  for (const option of button.parentElement.children) {
+    option.setAttribute("aria-pressed", String(option === button));
+  }
+  for (const panel of el("#overview").children) {
+    panel.hidden = monthly !== (panel.id === "monthlyReport");
+  }
+  if (monthly) drawMonthlyReport();
+};
+
+function drawMonthlyReport() {
+  const allYears = state.year === ALL_YEARS;
+  const full = allYears || state.viewMode === "fullYear";
+  const first = full ? 1 : Number(state.monthFrom);
+  const last = full ? 12 : Number(state.monthTo);
+  const columns = [];
+  let quarterStart = first;
+  for (let m = first; m <= last; m++) {
+    columns.push({label:months[m-1], start:m, end:m, kind:"month"});
+    if (m % 3 === 0 || m === last) {
+      columns.push({label:"Q"+Math.ceil(m/3), start:quarterStart, end:m, kind:"quarter"});
+      quarterStart = m + 1;
+    }
+  }
+  columns.push({label:"รวม", start:first, end:last, kind:"sum"});
+
+  // Accumulate in satang so each subtotal reconciles with its displayed cells.
+  const rooms = rows.filter(r => r.status !== 3).sort((a,b) =>
+    (a.owner || "").localeCompare(b.owner || "", "th") ||
+    a.roomCode.localeCompare(b.roomCode, "th", {numeric:true}));
+  const amounts = new Map(rooms.map(r => [r.roomId, Array(12).fill(0)]));
+  for (const tx of getFilteredTransactions()) {
+    const values = amounts.get(tx.room_id);
+    if (!values || !["income","expense"].includes(tx.flow_type)) continue;
+    const month = Number(monthKeyFromDate(tx.tx_date).slice(5,7));
+    values[month-1] += Math.round(Number(tx.amount)*100) * (tx.flow_type === "income" ? 1 : -1);
+  }
+  const owners = new Map();
+  for (const room of rooms) {
+    const owner = room.owner || "ไม่ระบุเจ้าของ";
+    if (!owners.has(owner)) owners.set(owner, []);
+    owners.get(owner).push(room);
+  }
+  const decimals = new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const format = n => n % 100 ? decimals.format(n/100) : (n/100).toLocaleString("en-US");
+  function line(label, values, type) {
+    const cells = columns.map(({start,end,kind}) => {
+      const total = values.slice(start-1,end).reduce((sum,n)=>sum+n,0);
+      return `<td class="${kind}${total<0?" loss":""}">${format(total)}</td>`;
+    }).join("");
+    return `<tr class="${type}"><th scope="row">${escapeHtml(label)}</th>${cells}</tr>`;
+  }
+  const grand = Array(12).fill(0);
+  let body = "";
+  for (const [owner, group] of owners) {
+    const subtotal = Array(12).fill(0);
+    for (const room of group) {
+      const values = amounts.get(room.roomId);
+      values.forEach((n,i) => { subtotal[i] += n; grand[i] += n; });
+      body += line(room.roomCode,values,"unit");
+    }
+    body += line("รวม "+owner,subtotal,"subtotal");
+  }
+  el(".monthly-caption span").textContent = rooms.length+" ห้อง · "+(allYears
+    ? "รวมเดือนเดียวกันทุกปี" : "รวมเฉพาะเดือนที่เลือก");
+  const header = columns.map(c=>`<th scope="col" class="${c.kind}">${c.label}</th>`).join("");
+  el("#monthlyReport table").innerHTML =
+    `<thead><tr><th scope="col">ห้อง</th>${header}</tr></thead>
+     <tbody>${body || `<tr><td colspan="${columns.length+1}">ไม่พบห้องสำหรับเช่า</td></tr>`}</tbody>
+     <tfoot>${rooms.length ? line("รวมทั้งหมด",grand,"grand") : ""}</tfoot>`;
 }
 
 let reportRows = [];

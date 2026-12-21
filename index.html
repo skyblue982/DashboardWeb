@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SIRI CHU Property Dashboard</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="dashboard.css?v=siri-chu">
+  <link rel="stylesheet" href="dashboard.css?v=monthly1">
   <link rel="stylesheet" href="payments.css">
   <link rel="stylesheet" href="rooms.css">
   <link rel="stylesheet" href="ledger.css">
@@ -28,7 +28,13 @@
 <main>
   <div id="notice" role="status">กำลังโหลดข้อมูล…</div>
   <div id="heading" hidden>
-    <h1>ภาพรวมการลงทุน</h1>
+    <div class="overview-title">
+      <h1>ภาพรวมการลงทุน</h1>
+      <div id="overviewSwitch" role="group" aria-label="มุมมองการลงทุน">
+        <button type="button" aria-pressed="true">สรุป</button>
+        <button type="button" aria-pressed="false" aria-controls="monthlyReport">รายเดือน</button>
+      </div>
+    </div>
     <div class="choices">
       <select id="ownerFilter" aria-label="เจ้าของห้อง"></select>
       <details id="period">
@@ -47,6 +53,12 @@
     </div>
   </div>
   <section id="overview" hidden>
+    <div id="monthlyReport" hidden>
+      <div class="monthly-caption"><strong>กำไรสุทธิรายเดือน (บาท)</strong><span></span></div>
+      <div class="monthly-scroll" tabindex="0" role="region" aria-label="ผลตอบแทนรายเดือนแยกตามเจ้าของ">
+        <table aria-label="กำไรสุทธิรายห้องและยอดรวมรายไตรมาส"></table>
+      </div>
+    </div>
     <div class="banner"><div>กำไรสุทธิ</div><strong id="profit"></strong><b id="yieldRate"></b></div>
     <div id="figures"></div>
     <div class="housing"><h2>ภาพรวมห้องพัก</h2><div id="counts"></div></div>
@@ -222,6 +234,6 @@
 <script src="leases.js"></script>
 <script src="rooms.js"></script>
 <script src="ledger.js"></script>
-<script src="dashboard.js"></script>
+<script src="dashboard.js?v=monthly1"></script>
 <script src="payments.js"></script>
 <script src="export.js"></script></body></html>
