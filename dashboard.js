@@ -137,10 +137,28 @@ function drawMonthlyReport() {
   }
   const decimals = new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
   const format = n => n % 100 ? decimals.format(n/100) : (n/100).toLocaleString("en-US");
-  function line(label, values, type) {
-    const cells = columns.map(({start,end,kind}) => {
+  // Use the same eligible months and capital basis as the overview.
+  const {startMonth, endMonth} = getVisibleMonthRange();
+  const sources = new Map(state.rooms.map(room => [room.id,room]));
+  const bases = new Map(rooms.map(room => {
+    const start = getEffectiveRentStartMonth(sources.get(room.roomId));
+    const eligible = Array(12).fill(0);
+    if (start) {
+      const from = start > startMonth ? start : startMonth;
+      const count = countMonthsInclusive(from,endMonth);
+      for (let i=0; i<count; i++) eligible[(Number(from.slice(5,7))-1+i)%12]++;
+    }
+    return [room.roomId, columns.map(({start,end}) => {
+      const count = eligible.slice(start-1,end).reduce((sum,n)=>sum+n,0);
+      return calculateAverageCapitalRoi(0,room.capital,count).averageCapital;
+    })];
+  }));
+  function line(label, values, type, group) {
+    const cells = columns.map(({start,end,kind},index) => {
       const total = values.slice(start-1,end).reduce((sum,n)=>sum+n,0);
-      return `<td class="${kind}${total<0?" loss":""}">${format(total)}</td>`;
+      const capital = group.reduce((sum,r)=>sum+bases.get(r.roomId)[index],0);
+      const roi = capital > 0 ? ((total/100)/capital*100).toFixed(2)+"%" : "—";
+      return `<td class="${kind}${total<0?" loss":""}">${format(total)}<small>${roi}</small></td>`;
     }).join("");
     return `<tr class="${type}"><th scope="row">${escapeHtml(label)}</th>${cells}</tr>`;
   }
@@ -151,17 +169,19 @@ function drawMonthlyReport() {
     for (const room of group) {
       const values = amounts.get(room.roomId);
       values.forEach((n,i) => { subtotal[i] += n; grand[i] += n; });
-      body += line(room.roomCode,values,"unit");
+      body += line(room.roomCode,values,"unit",[room]);
     }
-    body += line("รวม "+owner,subtotal,"subtotal");
+    body += line("รวม "+owner,subtotal,"subtotal",group);
   }
+  el(".monthly-caption strong").textContent = state.viewMode === "fullYear"
+    ? "กำไรสุทธิ (บาท) · ROI จากทุนเต็มจำนวน" : "กำไรสุทธิ (บาท) · ROI เทียบต่อปี";
   el(".monthly-caption span").textContent = rooms.length+" ห้อง · "+(allYears
     ? "รวมเดือนเดียวกันทุกปี" : "รวมเฉพาะเดือนที่เลือก");
   const header = columns.map(c=>`<th scope="col" class="${c.kind}">${c.label}</th>`).join("");
   el("#monthlyReport table").innerHTML =
     `<thead><tr><th scope="col">ห้อง</th>${header}</tr></thead>
      <tbody>${body || `<tr><td colspan="${columns.length+1}">ไม่พบห้องสำหรับเช่า</td></tr>`}</tbody>
-     <tfoot>${rooms.length ? line("รวมทั้งหมด",grand,"grand") : ""}</tfoot>`;
+     <tfoot>${rooms.length ? line("รวมทั้งหมด",grand,"grand",rooms) : ""}</tfoot>`;
 }
 
 let reportRows = [];

@@ -312,3 +312,7 @@ main:has(#overview:not([hidden])) {
   #monthlyReport{padding-inline:3%}
   #monthlyReport th:first-child{white-space:normal;min-width:85px;max-width:110px;padding-left:.6em}
 }
+#monthlyReport td small{display:block;font-size:max(12px,.82em);font-weight:500;line-height:1.25;color:#496757}
+#monthlyReport td.loss small{color:inherit}
+#monthlyReport :is(.subtotal,.grand,.quarter,.sum) small{font-weight:600}
+#monthlyReport td{padding-block:.37em}
