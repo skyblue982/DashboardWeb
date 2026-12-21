@@ -7,8 +7,8 @@ body{background:#fdfaf5;font-family:Thai,sans-serif;color:var(--ink);font-varian
 .mast,.tools,#heading{justify-content:space-between}
 .mast{padding:0 2.2% 0 3.8%;background:white;border-bottom:1px solid #d6d6d1;font-size:clamp(16px,1.58vw,28px)}
 .mast a{color:#151c1a;text-decoration:none;white-space:nowrap}
-.mast .wordmark{display:flex;align-items:center;gap:.65vw;color:#063d26;font:bold 1.24em Arial}
-.wordmark svg{width:2em}
+.mast .wordmark{display:flex;align-items:center}
+.wordmark>svg{width:clamp(152px,13.5vw,244px);height:auto}
 .mast nav{gap:3.8vw}
 .mast nav a{padding:1.34vw .55vw 1vw;border-bottom:4px solid transparent}
 .mast nav a.selected{border-color:#006039;color:#005132;font-weight:700}
@@ -76,7 +76,7 @@ button,select{cursor:pointer}
 @media(max-width:760px){
 .mast{flex-wrap:wrap;padding:10px 4% 0}
 .mast nav{order:3;width:100%;justify-content:space-between;margin-top:9px;font-size:clamp(12px,3.65vw,17px)}
-.mast .wordmark{font-size:17px}
+.mast .wordmark{margin-inline:auto}
 #heading,.returns #heading{padding:20px 4%;gap:14px}
 .choices{width:100%;font-size:clamp(13px,3.7vw,17px);justify-content:space-between}
 #ownerFilter,#period summary{min-width:0;width:100%}
