@@ -4,7 +4,21 @@
   const choices = modal.querySelectorAll("[data-format]");
   const headers = ["ห้อง","เจ้าของ","เริ่ม – สิ้นสุดสัญญา","เงินลงทุน","ค่าเช่ารวม","ค่าเช่าล่าสุด","เดือนล่าสุด","ค่าใช้จ่าย","กำไรสุทธิ","ROI"];
   const colors = {subtotal:"E3F1E6",average:"F3F8EF",total:"CCE8CE"};
-  const title = "PDSRCA   /   ผลตอบแทนรายห้อง";
+  const title = "ผลตอบแทนรายห้อง";
+  let logoPromise;
+  function loadLogo() {
+    if (!logoPromise) logoPromise = new Promise((resolve,reject)=>{
+      const image = new Image();
+      image.onload=()=>resolve(image);
+      image.onerror=()=>{logoPromise=null;reject(new Error("Logo"))};
+      image.src="assets/siri-chu.png";
+    });
+    return logoPromise;
+  }
+  function drawLogo(ctx,image) {
+    ctx.drawImage(image,316,120,590,708,32,12,46,52);
+    ctx.drawImage(image,115,828,1030,252,85,22,142,35);
+  }
   let report;
 
   el("#download").onclick = () => {
@@ -84,20 +98,22 @@
       return new Blob([await book.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     }
     await document.fonts.ready;
+    const logo=await loadLogo();
     const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
     const widths=headers.map((h,i)=>i?132:260);
     ctx.font="700 18px Thai";
     lines.forEach(line=>{widths[0]=Math.max(widths[0],ctx.measureText(line.label).width+32);
       line.values.forEach((v,i)=>{widths[i+1]=Math.max(widths[i+1],ctx.measureText(money(v.amount)).width+32)})});
-    const width=64+widths.reduce((s,n)=>s+n,0),height=190+lines.length*64;
+    const width=64+widths.reduce((s,n)=>s+n,0),height=256+lines.length*64;
     const scale=Math.min(2,Math.sqrt(15000000/(width*height)),16000/height,16000/width);
     canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);ctx.scale(scale,scale);
     ctx.fillStyle="#fdfaf5";ctx.fillRect(0,0,width,height);
-    ctx.fillStyle="#004a2b";ctx.font="700 30px Thai";ctx.fillText("SIRI CHU · ผลตอบแทนรายเดือน",32,44);
-    ctx.font="18px Thai";ctx.fillText(context,32,80);ctx.fillText(note,32,110);
+    drawLogo(ctx,logo);
+    ctx.fillStyle="#004a2b";ctx.font="700 30px Thai";ctx.fillText("ผลตอบแทนรายเดือน",32,94);
+    ctx.font="18px Thai";ctx.fillText(context,32,130);ctx.fillText(note,32,160);
     ctx.textBaseline="middle";
     [{label:headers[0],head:true},...lines].forEach((line,r)=>{
-      const y=132+r*64;ctx.fillStyle=line.head?"#004a2b":line.kind?"#"+colors[line.kind]:r%2?"white":"#f4f8f4";
+      const y=198+r*64;ctx.fillStyle=line.head?"#004a2b":line.kind?"#"+colors[line.kind]:r%2?"white":"#f4f8f4";
       ctx.fillRect(32,y,width-64,64);
       let x=32;
       widths.forEach((w,i)=>{
@@ -116,6 +132,7 @@
 
   async function png({context,lines,note}) {
     await document.fonts.ready;
+    const logo=await loadLogo();
     const canvas=document.createElement("canvas");
     const ctx=canvas.getContext("2d");
     const font=weight=>weight+" 18px Thai, sans-serif";
@@ -131,7 +148,7 @@
       return {kind,text};
     });
     const width=widths.reduce((a,b)=>a+b)+64;
-    const height=164+data.length*48+(note?60:32);
+    const height=232+data.length*48+(note?60:32);
     const scale=Math.min(2,Math.sqrt(15000000/(width*height)),16000/height,16000/width);
     canvas.width=Math.ceil(width*scale);
     canvas.height=Math.ceil(height*scale);
@@ -141,11 +158,12 @@
     ctx.textBaseline="middle";
     ctx.fillStyle="#004a2b";
     ctx.font="700 30px Thai, sans-serif";
-    ctx.fillText(title,32,42);
+    drawLogo(ctx,logo);
+    ctx.fillText(title,32,94);
     ctx.font=font(400);
-    ctx.fillText(context,32,84,width-64);
+    ctx.fillText(context,32,132,width-64);
     [ {kind:"header",text:headers}, ...data ].forEach(({kind,text},row)=>{
-      const y=116+48*row;
+      const y=184+48*row;
       const head=kind==="header";
       ctx.fillStyle=head?"#004a2b":kind?"#"+colors[kind]:row%2?"white":"#f6f8f6";
       ctx.fillRect(32,y,width-64,48);
