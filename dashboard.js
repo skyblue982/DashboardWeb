@@ -174,7 +174,7 @@ function drawMonthlyReport() {
     body += line("รวม "+owner,subtotal,"subtotal",group);
   }
   el(".monthly-caption strong").textContent = state.viewMode === "fullYear"
-    ? "กำไรสุทธิ (บาท) · ROI จากทุนเต็มจำนวน" : "กำไรสุทธิ (บาท) · ROI เทียบต่อปี";
+    ? "กำไรสุทธิ (บาท) · ROI จากทุนรวม" : "กำไรสุทธิ (บาท) · ROI เทียบต่อปีจากทุนเฉลี่ย";
   el(".monthly-caption span").textContent = rooms.length+" ห้อง · "+(allYears
     ? "รวมเดือนเดียวกันทุกปี" : "รวมเฉพาะเดือนที่เลือก");
   const header = columns.map(c=>`<th scope="col" class="${c.kind}">${c.label}</th>`).join("");
