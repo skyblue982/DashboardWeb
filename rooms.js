@@ -24,9 +24,7 @@ function renderRoomGrid(){
     const code=escapeHtml(room.room_code);
     const controls=Object.entries(fields).map(([key,[label,type]])=>{
       const value=type==="month"?room[key]?.slice(0,7)??"":room[key]??"";
-      const lease=room.room_leases.at(-1);
-      const managed=lease&&lease.source!=="legacy"&&key.startsWith("contract_");
-      const attrs=`data-key="${key}" aria-label="${label} ${code}"`+(managed?' disabled title="ช่วงวันที่ตามประวัติสัญญา"':"");
+      const attrs=`data-key="${key}" aria-label="${label} ${code}"`;
       const input=type==="select"
         ? `<select ${attrs}>${options[key].map(([id,name])=>`<option value="${escapeHtml(id)}" ${id===value?"selected":""}>${escapeHtml(name)}</option>`).join("")}</select>`
         : `<input ${attrs} type="${type}" value="${escapeHtml(value)}" placeholder="—" ${type==="number"?'min="0" step="0.01"':""} ${type==="month"&&room.usage_type==="owner_use"?"disabled":""}>`;
@@ -72,13 +70,21 @@ function finishEdit(input){
   const patch={[key]:value};
   if(key==="usage_type"&&value==="owner_use"&&room.rent_start_date)patch.rent_start_date=null;
   const changed={...room,...patch};
-  const invalid=key.startsWith("contract_")&&changed.contract_start_date&&changed.contract_end_date&&changed.contract_start_date>changed.contract_end_date;
+  let invalid="";
+  if(key.startsWith("contract_")){
+    const start=changed.contract_start_date, end=changed.contract_end_date;
+    const leases=isRentalRoom(room)?room.room_leases:[];
+    const previous=leases.slice(0,-1).find(l=>start<=l.ends);
+    if(leases.length&&(!start||!end))invalid="กรุณาระบุวันเริ่มและวันสิ้นสุดสัญญาให้ครบ";
+    else if(start&&end&&start>end)invalid="วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มต้น";
+    else if(previous)invalid="วันเริ่มสัญญาต้องอยู่หลังวันสิ้นสุดสัญญาก่อนหน้า "+displayField("contract_end_date",previous.ends);
+  }
   pendingEdit={room,patch,input};
   document.querySelector("#roomPrompt").textContent="ห้อง "+room.room_code+" · "+fields[key][0];
   document.querySelector("#roomChanges").innerHTML=Object.keys(patch).map(k=>`
     <div><small>${k===key?"ค่าเดิม":fields[k][0]}</small>${escapeHtml(displayField(k,room[k]))}</div>
     <div><small>ค่าใหม่</small>${escapeHtml(displayField(k,patch[k]))}</div>`).join("");
-  roomError.textContent=invalid?"วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มต้น":"";
+  roomError.textContent=invalid;
   saveRoom.disabled=!!invalid;
   roomConfirm.showModal();
 }
@@ -109,7 +115,7 @@ saveRoom.onclick=async()=>{
     let q=supabaseClient.from("rooms").update(patch).eq("id",room.id);
     const guard=new Set(Object.keys(patch));
     if(Object.keys(patch).some(k=>k.startsWith("contract_"))){
-      guard.add("contract_start_date");guard.add("contract_end_date");
+      guard.add("usage_type");guard.add("contract_start_date");guard.add("contract_end_date");
     }
     if(guard.has("rent_start_date"))guard.add("usage_type");
     for(const k of guard)q=room[k]==null?q.is(k,null):q.eq(k,room[k]);
@@ -118,6 +124,12 @@ saveRoom.onclick=async()=>{
     if(!data)throw Error("ข้อมูลห้องอาจเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่");
     Object.assign(room,patch);
     room.room_leases=data.room_leases.sort((a,b)=>a.starts.localeCompare(b.starts));
+    // Embedded rows returned by UPDATE may predate the AFTER trigger.
+    const latest=room.room_leases.at(-1);
+    if(latest && isRentalRoom(room) && guard.has("contract_start_date")){
+      latest.starts=room.contract_start_date;
+      latest.ends=room.contract_end_date;
+    }
     room.owner_name=state.owners.find(o=>o.id===room.owner_id)?.name??"-";
     roomConfirm.close();
     pendingEdit=null;
