@@ -102,7 +102,7 @@
     const previous=rents.find(r=>r.room_id===room.id&&r.tx_date.slice(0,7)<=date.slice(0,7)&&Number(r.amount)>0);
     return row?.amount??previous?.amount??null;
   }
-  const isPaid=(item,i)=>!!item && (i!==0 || Number(item.amount)>0);
+  const isPaid=(item,i)=>!!item && (i===0 ? Number(item.amount)>0 : item.paid!==false);
   function entries(room,date) {
     const rental=rents.filter(r=>r.room_id===room.id&&r.tx_date.slice(0,7)===date.slice(0,7));
     const data=[rental[0],...kinds.slice(1).map(k=>bills.find(b=>b.room_id===room.id&&b.bill_month===date&&b.kind===k))];
@@ -197,7 +197,7 @@
     root.querySelector("tbody").innerHTML=rooms.map(room=>{
       const data=dates.map(d=>entries(room,d));
       const startMonth=(room.contract_start_date||room.rent_start_date||"").slice(0,7);
-      const beforeStart=data.map((group,j)=>!group.some(isPaid)&&(room.room_leases.length
+      const beforeStart=data.map((group,j)=>!group.some(Boolean)&&(room.room_leases.length
         ? !leaseForMonth(room,dates[j].slice(0,7)):dates[j].slice(0,7)<startMonth));
       const selected=Number(month.value)-1;
       if(status.value&&(beforeStart[selected]||data[selected].every(isPaid)!==(status.value==="yes")))return "";
@@ -212,7 +212,7 @@
             const label=title+" · ไม่มีงวดตามสัญญา";
             return `<td><button class="pay-cell pay-before-start" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}">—</button></td>`;
           }
-          const describe=group.map((item,n)=>names[n]+" "+(!ready&&n?"ไม่พร้อม":isPaid(item,n)?"จ่ายแล้ว "+(item.amount==null?"":fmt(item.amount)):"ยังไม่จ่าย"));
+          const describe=group.map((item,n)=>names[n]+" "+(!ready&&n?"ไม่พร้อม":isPaid(item,n)?"จ่ายแล้ว "+(item.amount==null?"":fmt(item.amount)):"ยังไม่จ่าย"+(item?.amount!=null?" "+fmt(item.amount):"")));
           const label=esc(title+" "+(detailed?describe[i]:describe.join(" • ")));
           const item=group[i];
           const content=detailed
@@ -281,14 +281,14 @@
   function editMonth(room,date,kind) {
     const old=entries(room,date);
     const form=openForm(esc(room.room_code)+" · "+MONTH_NAMES[+date.slice(5,7)-1].label+" "+date.slice(0,4),`
-      <p>เลือกเฉพาะรายการที่ชำระแล้ว</p>
+      <p>กรอกค่าไฟและค่าน้ำไว้ก่อนได้ ติ๊กเมื่อจ่ายแล้ว</p>
       ${kinds.map((k,i)=>{
         const item=old[i];
-        const checked=isPaid(item,i)||k===kind;
+        const checked=isPaid(item,i)||(i===0&&k===kind);
         const value=i===0?(item?.amount||rate(room,date)):item?.amount;
         return `<fieldset style="--bill:${paint[i]}" ${(!ready&&i)||item?.multiple?"disabled":""}>
           <label><input type="checkbox" name="${k}" ${checked?"checked":""}>${names[i]}</label>
-          <input type="number" aria-label="ยอด${names[i]}" name="${k}Amount" step=".01" min="${i?0:0.01}" ${i?"":"required"} placeholder="${i?"ไม่บังคับ":"ระบุยอด"}" value="${value??""}" ${checked?"":"disabled"}>
+          <input type="number" aria-label="ยอด${names[i]}" name="${k}Amount" step=".01" min="${i?0:0.01}" ${i?"":"required"} placeholder="${i?"ไม่บังคับ":"ระบุยอด"}" value="${value??""}" ${i||checked?"":"disabled"}>
         </fieldset>`;
       }).join("")}
       <p>${old[0]?.multiple?"พบค่าเช่าหลายรายการ จึงแสดงยอดรวมและล็อกการแก้ไขค่าเช่า":ready?"ค่าไฟและค่าน้ำไม่รวมในรายรับ เว้นยอดได้":warning}</p>`,async f=>{
@@ -297,10 +297,10 @@
           const item=old[i], paid=f.elements[k].checked;
           if(item?.multiple||(!ready&&i))return;
           const raw=f.elements[k+"Amount"].value;
-          const amount=paid&&raw!==""?Number(raw):null;
-          if(!paid&&!isPaid(item,i))return;
-          if(paid===!!item&&amount===(item?.amount??null))return;
-          changes.push({kind:k,paid,amount,id:item?.id??null,previous:item?.amount??null,wasPaid:!!item});
+          const amount=(i||paid)&&raw!==""?Number(raw):null;
+          if(!i&&!paid&&!isPaid(item,i))return;
+          if(paid===isPaid(item,i)&&amount===(item?.amount??null))return;
+          changes.push({kind:k,paid,amount,id:item?.id??null,previous:item?.amount??null,wasPaid:isPaid(item,i)});
         });
         if(!changes.length){dialog.close();return false;}
         if(ready){
@@ -311,7 +311,7 @@
       });
     kinds.forEach(k=>{
       const box=form.elements[k], input=form.elements[k+"Amount"];
-      box.onchange=()=>{input.disabled=!box.checked;if(box.checked)input.focus()};
+      box.onchange=()=>{if(k==="rent")input.disabled=!box.checked;if(box.checked)input.focus()};
     });
     if(kind!=="all")form.elements[kind+"Amount"].focus();
   }
