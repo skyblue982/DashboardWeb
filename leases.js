@@ -35,7 +35,7 @@ roomDeleteList.addEventListener("click",e=>{
 function manageLease(room){
   const leases=room.room_leases,prev=leases.at(-1);
   const next=prev?shiftLeaseDate(prev.ends,1):room.contract_start_date||leaseToday();
-  const rent=prev?.rent||getRentTransactions().filter(t=>t.room_id===room.id&&Number(t.amount)>0).sort((a,b)=>b.tx_date.localeCompare(a.tx_date))[0]?.amount||"";
+  const rent=prev?.rent||getRentTransactions(false).filter(t=>t.room_id===room.id&&Number(t.amount)>0).sort((a,b)=>b.tx_date.localeCompare(a.tx_date))[0]?.amount||"";
   const esc=escapeHtml;
   leaseDialog.innerHTML=`<form>
     <h2 id="leaseTitle">สัญญาเช่า · ${esc(room.room_code)}</h2>

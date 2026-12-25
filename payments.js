@@ -52,7 +52,7 @@
   month.innerHTML=MONTH_NAMES.map(m=>`<option value="${m.value}">${m.label}</option>`).join("");
   month.value=current.slice(5);
   let detailed=false, ready=false, busy=false, revision=0;
-  let rents=[], rates=[], bills=[];
+  let rents=[], rates=[], bills=[], dailyRents=[];
   const warning="โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้า";
   async function readAll(table,order) {
     const rows=[];
@@ -70,7 +70,7 @@
     const oldOwner=owner.value, oldYear=year.value;
     owner.replaceChildren(new Option("เจ้าของทั้งหมด",""),...state.owners.map(o=>new Option(o.name,o.id)));
     if(state.owners.some(o=>o.id===oldOwner))owner.value=oldOwner;
-    rents=getRentTransactions().sort((a,b)=>b.tx_date.localeCompare(a.tx_date));
+    rents=getRentTransactions(false).sort((a,b)=>b.tx_date.localeCompare(a.tx_date));
     const years=new Set([...getYearOptions().filter(y=>y!==ALL_YEARS),current.slice(0,4),String(now.getFullYear()+1),String(now.getFullYear()-1)]);
     for(const room of getRentalRooms()){
       for(const fee of room.lease_fees)years.add(fee.due.slice(0,4));
@@ -84,15 +84,18 @@
     notice.textContent=silent?"":"กำลังโหลดข้อมูล…";
     root.querySelector(".pay-scroll").inert=true;
     try {
-      const result=await Promise.all([readAll("rent_rates",["room_id","effective_month"]),readAll("utility_payments",["room_id","bill_month","kind"])]);
+      const result=await Promise.all([readAll("rent_rates",["room_id","effective_month"]),readAll("utility_payments",["room_id","bill_month","kind"]),readAll("daily_rents",["room_id","bill_month"])]);
       if(rev!==revision)return;
-      [rates,bills]=result;
+      [rates,bills,dailyRents]=result;
+      for(const y of new Set(dailyRents.map(r=>r.bill_month.slice(0,4)))){
+        if(!years.has(y))year.add(new Option("ปี "+y,y));
+      }
       ready=true;
       notice.textContent="";
     } catch(error) {
       if(rev!==revision)return;
-      rates=[];bills=[];
-      notice.textContent=error.code==="PGRST205"?warning:"โหลดค่าน้ำ ค่าไฟ และอัตราค่าเช่าไม่สำเร็จ กรุณารีเฟรชหน้า";
+      rates=[];bills=[];dailyRents=[];
+      notice.textContent=error.code==="PGRST205"?warning:"โหลดข้อมูลรับชำระเงินไม่สำเร็จ กรุณารีเฟรชหน้า";
     }
     root.querySelector(".pay-scroll").inert=!ready;
     render();
@@ -102,11 +105,23 @@
     const previous=rents.find(r=>r.room_id===room.id&&r.tx_date.slice(0,7)<=date.slice(0,7)&&Number(r.amount)>0);
     return row?.amount??previous?.amount??null;
   }
-  const isPaid=(item,i)=>!!item && (i===0 ? Number(item.amount)>0 : item.paid!==false);
-  function entries(room,date) {
+  const isPaid=(item,i)=>!!item && (i===0 ? item.complete??(Number(item.amount)>0) : item.paid!==false);
+  function hasRegularDue(room,date){
+    const key=date.slice(0,7);
+    return room.room_leases.length ? !!leaseForMonth(room,key)
+      : key>=(room.contract_start_date||room.rent_start_date||"").slice(0,7);
+  }
+  function entries(room,date,combine=true) {
     const rental=rents.filter(r=>r.room_id===room.id&&r.tx_date.slice(0,7)===date.slice(0,7));
     const data=[rental[0],...kinds.slice(1).map(k=>bills.find(b=>b.room_id===room.id&&b.bill_month===date&&b.kind===k))];
     if(rental.length>1)data[0]={multiple:true,amount:rental.reduce((a,r)=>a+Number(r.amount),0)};
+    const daily=dailyRents.find(d=>d.room_id===room.id&&d.bill_month===date);
+    if(combine&&daily){
+      const regular=data[0];
+      const complete=daily.paid&&(isPaid(regular,0)||!hasRegularDue(room,date));
+      const amount=Number(regular?.amount??0)+(daily.paid?Number(daily.amount):0);
+      data[0]={amount,complete,daily};
+    }
     return data;
   }
   function commissionRecords(transactions,roomId,y){
@@ -196,9 +211,7 @@
     root.querySelector("thead").innerHTML=`<tr><th>ห้อง</th><th>${detailed?"รายการ":"ค่าเช่า/เดือน"}</th><th>ค่าคอมฯ</th>${months.map(m=>`<th>${m}</th>`).join("")}</tr>`;
     root.querySelector("tbody").innerHTML=rooms.map(room=>{
       const data=dates.map(d=>entries(room,d));
-      const startMonth=(room.contract_start_date||room.rent_start_date||"").slice(0,7);
-      const beforeStart=data.map((group,j)=>!group.some(Boolean)&&(room.room_leases.length
-        ? !leaseForMonth(room,dates[j].slice(0,7)):dates[j].slice(0,7)<startMonth));
+      const beforeStart=data.map((group,j)=>!group.some(Boolean)&&!hasRegularDue(room,dates[j]));
       const selected=Number(month.value)-1;
       if(status.value&&(beforeStart[selected]||data[selected].every(isPaid)!==(status.value==="yes")))return "";
       const day=dueDay(room);
@@ -213,6 +226,10 @@
             return `<td><button class="pay-cell pay-before-start" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}">—</button></td>`;
           }
           const describe=group.map((item,n)=>names[n]+" "+(!ready&&n?"ไม่พร้อม":isPaid(item,n)?"จ่ายแล้ว "+(item.amount==null?"":fmt(item.amount)):"ยังไม่จ่าย"+(item?.amount!=null?" "+fmt(item.amount):"")));
+          if(group[0]?.daily){
+            const {amount,complete,daily}=group[0];
+            describe[0]="ค่าเช่า"+(complete?"จ่ายครบ":"ยังจ่ายไม่ครบ")+" · รับแล้ว "+fmt(amount)+" บาท · รายวัน "+fmt(daily.amount)+(daily.paid?" จ่ายแล้ว":" ยังไม่จ่าย");
+          }
           const label=esc(title+" "+(detailed?describe[i]:describe.join(" • ")));
           const item=group[i];
           const content=detailed
@@ -279,17 +296,32 @@
     form.querySelector(".commit").disabled=!ready;
   }
   function editMonth(room,date,kind) {
-    const old=entries(room,date);
+    const old=entries(room,date,false);
+    const daily=dailyRents.find(d=>d.room_id===room.id&&d.bill_month===date);
+    const last=new Date(Date.UTC(+date.slice(0,4),+date.slice(5,7),0)).toISOString().slice(0,10);
+    const dailyFields=`
+      <button type="button" class="daily-add" ${daily?"hidden":""}>＋ เพิ่มค่าเช่ารายวัน</button>
+      <section class="daily-box" ${daily?"":"hidden"}>
+        <header><strong>ค่าเช่ารายวัน</strong><button type="button" class="daily-remove">เอาออก</button></header>
+        <div class="daily-range">
+          <label>ตั้งแต่วันที่<input type="date" name="dailyStart" min="${date}" max="${last}" value="${daily?.starts??""}" required></label>
+          <label>ถึงวันที่<input type="date" name="dailyEnd" min="${date}" max="${last}" value="${daily?.ends??""}" required></label>
+        </div>
+        <fieldset style="--bill:${paint[0]}">
+          <label><input type="checkbox" name="dailyPaid" ${daily?.paid?"checked":""}>จ่ายแล้ว</label>
+          <input type="number" name="dailyAmount" aria-label="ยอดค่าเช่ารายวันรวม" placeholder="ยอดรวม (บาท)" required min=".01" step=".01" value="${daily?.amount??""}">
+        </fieldset>
+      </section>`;
     const form=openForm(esc(room.room_code)+" · "+MONTH_NAMES[+date.slice(5,7)-1].label+" "+date.slice(0,4),`
-      <p>กรอกค่าไฟและค่าน้ำไว้ก่อนได้ ติ๊กเมื่อจ่ายแล้ว</p>
+      <p>ติ๊กเฉพาะยอดที่รับแล้ว กรอกยอดรายวันรวมได้ล่วงหน้า</p>
       ${kinds.map((k,i)=>{
         const item=old[i];
-        const checked=isPaid(item,i)||(i===0&&k===kind);
+        const checked=isPaid(item,i);
         const value=i===0?(item?.amount||rate(room,date)):item?.amount;
         return `<fieldset style="--bill:${paint[i]}" ${(!ready&&i)||item?.multiple?"disabled":""}>
           <label><input type="checkbox" name="${k}" ${checked?"checked":""}>${names[i]}</label>
           <input type="number" aria-label="ยอด${names[i]}" name="${k}Amount" step=".01" min="${i?0:0.01}" ${i?"":"required"} placeholder="${i?"ไม่บังคับ":"ระบุยอด"}" value="${value??""}" ${i||checked?"":"disabled"}>
-        </fieldset>`;
+        </fieldset>${i===0?dailyFields:""}`;
       }).join("")}
       <p>${old[0]?.multiple?"พบค่าเช่าหลายรายการ จึงแสดงยอดรวมและล็อกการแก้ไขค่าเช่า":ready?"ค่าไฟและค่าน้ำไม่รวมในรายรับ เว้นยอดได้":warning}</p>`,async f=>{
         const changes=[];
@@ -302,6 +334,12 @@
           if(paid===isPaid(item,i)&&amount===(item?.amount??null))return;
           changes.push({kind:k,paid,amount,id:item?.id??null,previous:item?.amount??null,wasPaid:isPaid(item,i)});
         });
+        if(!boxDaily.hidden){
+          const starts=f.dailyStart.value,ends=f.dailyEnd.value,amount=Number(f.dailyAmount.value),paid=f.dailyPaid.checked;
+          if(!starts||!ends||starts<date||ends>last||starts>ends)throw Error("กรุณาระบุช่วงวันที่ภายในเดือนนี้ และให้วันสิ้นสุดตรงกับหรือหลังวันเริ่ม");
+          if(!daily||daily.starts!==starts||daily.ends!==ends||daily.amount!==amount||daily.paid!==paid)
+            changes.push({kind:"daily",before:daily??null,starts,ends,amount,paid});
+        } else if(daily)changes.push({kind:"daily",before:daily,amount:null,paid:false});
         if(!changes.length){dialog.close();return false;}
         if(ready){
           const {error}=await supabaseClient.rpc("save_room_payments",{p_room:room.id,p_month:date,p_changes:changes});
@@ -309,6 +347,16 @@
         } else throw Error(warning);
         return true;
       });
+    const boxDaily=form.querySelector(".daily-box"),add=form.querySelector(".daily-add");
+    function toggleDaily(show){
+      boxDaily.hidden=!show;
+      add.hidden=show;
+      boxDaily.querySelectorAll("input").forEach(field=>field.disabled=!show);
+      add.textContent=daily?"↶ คืนรายการรายวันก่อนบันทึก":"＋ เพิ่มค่าเช่ารายวัน";
+    }
+    toggleDaily(!!daily);
+    add.onclick=()=>{toggleDaily(true);boxDaily.querySelector("input").focus()};
+    form.querySelector(".daily-remove").onclick=()=>toggleDaily(false);
     kinds.forEach(k=>{
       const box=form.elements[k], input=form.elements[k+"Amount"];
       box.onchange=()=>{if(k==="rent")input.disabled=!box.checked;if(box.checked)input.focus()};

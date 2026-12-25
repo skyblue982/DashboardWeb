@@ -59,7 +59,7 @@ function drawDashboard() {
   const paid = new Set(getRentTransactions().filter(t=>monthKeyFromDate(t.tx_date)===end && +t.amount>0).map(t=>t.room_id));
   const latest = new Map();
   for (const tx of getFilteredTransactions()) {
-    if (tx.flow_type !== "income" || tx.item_name !== RENT_ITEM_NAME) continue;
+    if (!isRentIncome(tx)) continue;
     const month = monthKeyFromDate(tx.tx_date);
     const previous = latest.get(tx.room_id);
     if (!previous || previous.month < month) {

@@ -272,8 +272,12 @@ async function upsertMaintenanceRule({ roomCode, taskName, intervalMonths, lastD
   if (error) throw error;
 }
 
-function getRentTransactions() {
-  return getEnrichedTransactions().filter((tx) => tx.flow_type === "income" && tx.item_name === RENT_ITEM_NAME);
+function isRentIncome(tx, includeDaily = true) {
+  return tx.flow_type === "income" && (tx.item_name === RENT_ITEM_NAME || (includeDaily && tx.item_name === "ค่าเช่ารายวัน"));
+}
+
+function getRentTransactions(includeDaily = true) {
+  return getEnrichedTransactions().filter(tx => isRentIncome(tx, includeDaily));
 }
 
 function getYearOptions() {
