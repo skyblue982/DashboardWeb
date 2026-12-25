@@ -130,6 +130,17 @@ saveRoom.onclick=async()=>{
       latest.starts=room.contract_start_date;
       latest.ends=room.contract_end_date;
     }
+    if("contract_start_date" in patch && isRentalRoom(room)){
+      // Read after the update commits so the rescheduled fees are visible.
+      const refreshed=await supabaseClient.from("rooms")
+        .select("room_leases(*),lease_fees(*)").eq("id",room.id).single();
+      if(refreshed.error){
+        location.reload();
+        return;
+      }
+      room.room_leases=refreshed.data.room_leases.sort((a,b)=>a.starts.localeCompare(b.starts));
+      room.lease_fees=refreshed.data.lease_fees;
+    }
     room.owner_name=state.owners.find(o=>o.id===room.owner_id)?.name??"-";
     roomConfirm.close();
     pendingEdit=null;

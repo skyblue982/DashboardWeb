@@ -156,7 +156,7 @@
         const changes=fees.flatMap((f,i)=>{
           const amount=checked(i)?value(i):null,previous=f.tx?Number(f.tx.amount):null;
           const original=Number(f.amount);
-          return amount===previous&&value(i)===original?[]:[{id:f.id,previous,amount,original,planned:value(i),start_due:f.start_due}];
+          return amount===previous&&value(i)===original?[]:[{id:f.id,previous,amount,original,planned:value(i),expected_due:f.due,start_due:f.start_due}];
         });
         if(!changes.length){dialog.close();return false}
         const {error}=await supabaseClient.rpc("set_lease_fees",{p_room:room.id,p_changes:changes});
