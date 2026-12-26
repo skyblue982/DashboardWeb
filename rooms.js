@@ -15,10 +15,68 @@ const fields = {
 const roomUsage = {rental:"ปล่อยเช่า",owner_use:"อยู่เอง"};
 let pendingEdit=null;
 
+const roomHeader=roomDeleteList.closest("table").tHead;
+const roomCollator=new Intl.Collator("th",{numeric:true});
+let managementSort="",managementDirection=0;
+
+for(const [i,key] of ["room_code",...Object.keys(fields)].entries()){
+  const th=roomHeader.rows[0].cells[i];
+  const button=document.createElement("button");
+  button.type="button";
+  button.dataset.manageSort=key;
+  button.textContent=th.textContent;
+  const arrow=document.createElement("span");
+  arrow.setAttribute("aria-hidden","true");
+  button.append(arrow);
+  th.replaceChildren(button);
+  button.onclick=()=>{
+    if(pendingEdit)return;
+    managementDirection=key!==managementSort?1:managementDirection===1?-1:0;
+    managementSort=managementDirection?key:"";
+    renderRoomGrid();
+    roomHeader.closest(".room-grid").scrollTop=0;
+  };
+}
+
+function compareManagedRooms(a,b,today){
+  const key=managementSort;
+  const value=r=>key==="owner_id"?r.owner_name:key==="rent_start_date"?r[key]?.slice(0,7):r[key];
+  const x=value(a),y=value(b);
+  const missing=v=>v==null||String(v).trim()==="";
+  const tie=roomCollator.compare(a.room_code,b.room_code);
+  if(missing(x)||missing(y))return Number(missing(x))-Number(missing(y))||tie;
+  if(key==="contract_end_date"){
+    // Keep current contracts ahead of future starts and expired contracts.
+    const group=r=>r.contract_end_date<today?2:r.contract_start_date>today?1:0;
+    const priority=group(a)-group(b);
+    if(priority)return priority;
+  }
+  const order=key==="deposit_amount"?Number(x)-Number(y):roomCollator.compare(x,y);
+  return order*managementDirection||tie;
+}
+
+function expiryHint(end,today){
+  if(!end)return "";
+  const days=(Date.parse(end)-Date.parse(today))/86400000;
+  const tone=days<0?"expired":days<=30?"soon":days<=60?"upcoming":"";
+  const text=days<0?"หมดสัญญาแล้ว "+(-days)+" วัน":days===0?"หมดสัญญาวันนี้":"เหลือ "+days+" วัน";
+  return ` data-expiry="${tone}" title="${text}"`;
+}
+
 function renderRoomGrid(){
+  const today=leaseToday();
+  for(const button of roomHeader.querySelectorAll("[data-manage-sort]")){
+    const active=button.dataset.manageSort===managementSort;
+    const direction=active?managementDirection:0;
+    button.lastElementChild.textContent=direction===1?"▲":direction===-1?"▼":"⇅";
+    button.parentElement.setAttribute("aria-sort",direction===1?"ascending":direction===-1?"descending":"none");
+    button.title=direction===-1?"กลับลำดับเดิม":direction===1?"เรียงย้อนกลับ":
+      button.dataset.manageSort==="contract_end_date"?"ใกล้หมดสัญญาก่อน":"เรียงจากน้อยไปมาก";
+  }
   managementOwnerFilter.options[0].textContent="เจ้าของทั้งหมด";
   const query=roomSearch.value.trim().toLowerCase();
   const rooms=getManagedRooms().filter(r=>[r.room_code,r.tenant_name].some(s=>s?.toLowerCase().includes(query)));
+  if(managementSort&&managementSort!=="usage_type")rooms.sort((a,b)=>compareManagedRooms(a,b,today));
   const options={owner_id:state.owners.map(o=>[o.id,o.name]),usage_type:Object.entries(roomUsage)};
   function roomRow(room){
     const code=escapeHtml(room.room_code);
@@ -28,16 +86,18 @@ function renderRoomGrid(){
       const input=type==="select"
         ? `<select ${attrs}>${options[key].map(([id,name])=>`<option value="${escapeHtml(id)}" ${id===value?"selected":""}>${escapeHtml(name)}</option>`).join("")}</select>`
         : `<input ${attrs} type="${type}" value="${escapeHtml(value)}" placeholder="—" ${type==="number"?'min="0" step="0.01"':""} ${type==="month"&&room.usage_type==="owner_use"?"disabled":""}>`;
-      return `<td>${input}</td>`;
+      return `<td${key==="contract_end_date"?expiryHint(value,today):""}>${input}</td>`;
     }).join("");
     return `<tr data-id="${room.id}"><th scope="row">${code}${isRentalRoom(room)?leaseButton(room):""}</th>${controls}<td><button class="remove-room" data-room-id="${room.id}" data-room-code="${code}" aria-label="ลบห้อง ${code}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></td></tr>`;
   }
   const rentals=rooms.filter(isRentalRoom);
   const own=rooms.filter(room=>!isRentalRoom(room));
-  const divider=rentals.length && own.length
-    ? `<tr class="room-divider"><td colspan="10"><span>อยู่เอง · ${own.length} ห้อง</span></td></tr>`
+  const ownFirst=managementSort==="usage_type"&&managementDirection===-1;
+  const [first,second]=ownFirst?[own,rentals]:[rentals,own];
+  const divider=first.length && second.length
+    ? `<tr class="room-divider"><td colspan="10"><span>${ownFirst?"ปล่อยเช่า":"อยู่เอง"} · ${second.length} ห้อง</span></td></tr>`
     : "";
-  roomDeleteList.innerHTML=rentals.map(roomRow).join("")+divider+own.map(roomRow).join("")
+  roomDeleteList.innerHTML=first.map(roomRow).join("")+divider+second.map(roomRow).join("")
     ||'<tr><td colspan="10">ไม่พบห้องที่ตรงกับเงื่อนไข</td></tr>';
   setupDateFields(roomDeleteList);
 }

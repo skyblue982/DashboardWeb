@@ -86,3 +86,17 @@ body .date-field input:is([type=date],[type=month]),#payments .date-field input[
 .date-field input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .date-field:has(:focus-visible)::after{outline:2px solid #137749;outline-offset:3px}
 .date-field:has(:disabled)::after{opacity:.4}
+
+.room-grid thead th:has([data-manage-sort]){padding-block:0;padding-inline:.4em}
+.room-grid thead button[data-manage-sort]{display:block;width:100%;padding:.8em .1em;border:none;background:transparent;color:white;text-align:left;font:inherit;cursor:pointer}
+.room-grid [data-manage-sort] span{font-size:.75em;margin-left:.4em;color:#cae4d7}
+.room-grid thead th:is([aria-sort=ascending],[aria-sort=descending]) :is(button,span){color:#ffe49a}
+.room-grid thead button[data-manage-sort]:hover{background:#ffffff18}
+.room-grid thead button[data-manage-sort]:focus-visible{outline:2px solid #ffe49a;outline-offset:-3px}
+.expiry-key{display:flex;flex-wrap:wrap;gap:5px 1.2em;color:#486152;font-size:clamp(13px,.94vw,16px)}
+.expiry-key span{display:flex;align-items:center;gap:.45em}
+[data-expiry=expired]{--tone:#ffe5e4;--edge:#e5a6a0;--ink-date:#942921}
+[data-expiry=soon]{--tone:#ffe6cc;--edge:#e9ad70;--ink-date:#91420c}
+[data-expiry=upcoming]{--tone:#fff6c8;--edge:#dec76e;--ink-date:#705611}
+.expiry-key span:before{content:"";width:1em;height:1em;border-radius:4px;background:var(--tone);border:1px solid var(--edge)}
+.room-grid td[data-expiry]:not([data-expiry=""]) .date-field input[type=text]{background:var(--tone);color:var(--ink-date);border-color:var(--edge)}

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="dashboard.css?v=monthly2">
   <link rel="stylesheet" href="payments.css?v=sort1">
-  <link rel="stylesheet" href="rooms.css">
+  <link rel="stylesheet" href="rooms.css?v=expiry1">
   <link rel="stylesheet" href="ledger.css">
   <link rel="stylesheet" href="leases.css">
 </head>
@@ -123,6 +123,11 @@
             <button id="openOwnerModal">＋ เพิ่มเจ้าของ</button>
             <button id="openRoomModal">＋ เพิ่มห้อง</button>
           </header>
+          <div class="expiry-key" aria-label="สีวันสิ้นสุดสัญญา">
+            <span data-expiry="expired">หมดสัญญาแล้ว</span>
+            <span data-expiry="soon">เหลือ 0–30 วัน</span>
+            <span data-expiry="upcoming">เหลือ 31–60 วัน</span>
+          </div>
           <div class="room-grid">
             <table aria-label="แก้ไขข้อมูลห้องพัก">
               <thead><tr><th>ห้อง</th><th>เจ้าของห้อง</th><th>ชื่อผู้เช่า</th><th>การใช้งาน</th><th>เริ่มสัญญา</th><th>สิ้นสุดสัญญา</th><th>เริ่มปล่อยเช่า</th><th>ค่ามัดจำ (บาท)</th><th>หมายเหตุ</th><th>ลบ</th></tr></thead>
@@ -237,7 +242,7 @@
   <script src="./app.js?v=daily1"></script>
 <script src="date-fields.js"></script>
 <script src="leases.js?v=daily1"></script>
-<script src="rooms.js?v=feeDates2"></script>
+<script src="rooms.js?v=expiry1"></script>
 <script src="ledger.js"></script>
 <script src="dashboard.js?v=daily1"></script>
 <script src="payments.js?v=sort1"></script>
