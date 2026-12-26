@@ -234,6 +234,35 @@
     }));
     document.dispatchEvent(new CustomEvent("payment-report",{detail:{year:year.value,context,lines,names,paint}}));
   };
+  let sortKey="", direction=0;
+  const roomOrder=new Intl.Collator("th",{numeric:true});
+  function sortButton(key,label,description=label){
+    const active=sortKey===key;
+    const arrow=active?(direction===1?"▲":"▼"):"⇅";
+    const action=active&&direction===-1?"กลับไปเรียงตามวันที่จ่ายเริ่มต้น":
+      "เรียงตาม"+description+(active?" จากมากไปน้อย":" จากน้อยไปมาก");
+    return `<button type="button" data-sort="${key}" class="${active?"sorted":""}" title="${action}" aria-label="${action}">${label} <span aria-hidden="true">${arrow}</span></button>`;
+  }
+  function sortValue(row){
+    if(sortKey==="price")return row.price;
+    if(sortKey==="day")return row.day;
+    if(sortKey==="fee"){
+      const starts=row.fees.map(f=>Number(feeMonth(f).slice(5)));
+      return starts.length?Math.min(...starts):null;
+    }
+    const j=Number(sortKey);
+    return row.beforeStart[j]?null:row.data[j].filter(isPaid).length;
+  }
+  function compareRows(a,b){
+    const byRoom=roomOrder.compare(a.room.room_code,b.room.room_code);
+    if(sortKey==="room")return byRoom*direction;
+    const fallback=(a.day??32)-(b.day??32)||byRoom;
+    if(!sortKey)return fallback;
+    const x=sortValue(a),y=sortValue(b);
+    // No bill or missing values always follow the sortable rooms.
+    if(x==null||y==null)return Number(x==null)-Number(y==null)||fallback;
+    return (x-y)*direction||fallback;
+  }
   function render() {
     visibleRooms=[];
     status.disabled=!ready;
@@ -242,22 +271,30 @@
     const displayMonth=year.value+"-"+(status.value?month.value:current.slice(5));
     const displayLease=room=>leaseForMonth(room,displayMonth)||room.room_leases.filter(l=>l.starts.slice(0,7)<=displayMonth).at(-1)||room.room_leases[0];
     const dueDay=room=>Number((displayLease(room)?.starts||room.contract_start_date)?.slice(8,10))||null;
-    const rooms=getRentalRooms().filter(r=>(!owner.value||owner.value===r.owner_id)&&r.room_code.toLowerCase().includes(search.value.trim().toLowerCase()))
-      .sort((a,b)=>(dueDay(a)??32)-(dueDay(b)??32)||a.room_code.localeCompare(b.room_code,"th",{numeric:true}));
+    const rooms=getRentalRooms().filter(r=>(!owner.value||owner.value===r.owner_id)&&r.room_code.toLowerCase().includes(search.value.trim().toLowerCase()));
     root.classList.toggle("detailed",detailed);
-    root.querySelector("thead").innerHTML=`<tr><th>ห้อง</th><th>${detailed?"รายการ":"ค่าเช่า/เดือน"}</th><th>ค่าคอมฯ</th>${months.map(m=>`<th>${m}</th>`).join("")}</tr>`;
-    root.querySelector("tbody").innerHTML=rooms.map(room=>{
+    const dayButton=sortButton("day","วันที่จ่าย","วันที่จ่ายค่าเช่า");
+    const priceButton=sortButton("price","ค่าเช่า/เดือน","ยอดค่าเช่าต่อเดือน");
+    root.querySelector("thead").innerHTML=`<tr>
+      <th>${sortButton("room","ห้อง","เลขห้อง")}${detailed?dayButton:""}</th>
+      <th>${detailed?"รายการ"+priceButton:priceButton+dayButton}</th>
+      <th>${sortButton("fee","ค่าคอมฯ","เดือนเริ่มสัญญาใหม่")}</th>
+      ${months.map((m,j)=>`<th>${sortButton(String(j),m,"จำนวนรายการที่จ่ายแล้วในเดือน"+MONTH_NAMES[j].label)}</th>`).join("")}</tr>`;
+    for(const room of rooms){
       const data=dates.map(d=>entries(room,d));
       // Imported zero rent entries are placeholders. Keep their IDs for edits.
       const beforeStart=data.map(([rent,power,water],j)=>
         !hasRegularDue(room,dates[j]) && !Number(rent?.amount) && !rent?.daily && !power && !water
       );
       const selected=Number(month.value)-1;
-      if(status.value&&(beforeStart[selected]||data[selected].every(isPaid)!==(status.value==="yes")))return "";
+      if(status.value&&(beforeStart[selected]||data[selected].every(isPaid)!==(status.value==="yes")))continue;
       const day=dueDay(room);
       const fees=feeRows(room),renewals=renewalMonths(room);
       const monthlyRate=rate(room,displayMonth+"-01")??displayLease(room)?.rent;
       visibleRooms.push({room,price:monthlyRate,day,fees,renewals,data,beforeStart});
+    }
+    visibleRooms.sort(compareRows);
+    root.querySelector("tbody").innerHTML=visibleRooms.map(({room,price:monthlyRate,day,fees,renewals,data,beforeStart})=>{
       const price=`<button class="pay-rate" data-price title="ตั้งอัตราค่าเช่า">${fmt(monthlyRate)} ${pencil}</button>
         <small class="pay-day">${day?"จ่ายทุกวันที่ "+day:"ยังไม่ระบุวันจ่าย"}</small>`;
       const code=esc(room.room_code);
@@ -412,6 +449,15 @@
   root.addEventListener("click",e=>{
     const btn=e.target.closest("button");
     if(!btn||busy)return;
+    if(btn.hasAttribute("data-sort")){
+      const key=btn.dataset.sort;
+      direction=key!==sortKey?1:direction===1?-1:0;
+      sortKey=direction?key:"";
+      render();
+      root.querySelector(".pay-scroll").scrollTop=0;
+      root.querySelector(`[data-sort="${key}"]`).focus({preventScroll:true});
+      return;
+    }
     if(btn.dataset.mode){
       detailed=btn.dataset.mode==="detail";
       root.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b===btn));

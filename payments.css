@@ -158,3 +158,12 @@
 #exportMonths div label{border:1px solid #d1ded6;border-radius:7px;justify-content:center;font-size:14px}
 #exportMonths div label:has(:checked){background:#edf7ef;color:var(--green)}
 @media(max-width:380px){#exportMonths div{grid-template-columns:repeat(3,1fr)}}
+
+#payments .pay-scroll thead th{padding-block:.2em}
+#payments thead [data-sort]{display:block;width:100%;min-height:2.4em;color:white;cursor:pointer;border-radius:5px;line-height:1.35;text-align:inherit}
+#payments thead [data-sort] span{font-size:.76em;color:#c5e2d3}
+#payments thead [data-sort]:hover{background:#ffffff1c}
+#payments thead [data-sort].sorted,#payments thead [data-sort].sorted span{color:#ffe49a}
+#payments thead [data-sort]:focus-visible{outline:2px solid #ffe49a}
+#payments thead [data-sort="day"],#payments thead [data-sort="price"],#payments.detailed thead [data-sort="room"]{min-height:max(24px,1.55em)}
+#payments thead [data-sort="day"],#payments.detailed thead [data-sort="price"]{font-size:.88em;font-weight:500}
