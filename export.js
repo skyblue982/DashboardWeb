@@ -60,7 +60,7 @@
   async function paymentFile(report,ext,indices){
     const {lines,year,context,names,paint}=report;
     const heads=["ห้อง","รายการ","ค่าคอมฯ",...indices.map(i=>months[i])];
-    const legend="✓ จ่ายแล้ว    □ ยังจ่ายไม่ครบ    — ไม่มีงวด    กรอบทอง = เดือนต่อสัญญา";
+    const legend="✓ จ่ายแล้ว    □ ยังจ่ายไม่ครบ    — ไม่มีงวด    กรอบทอง = เดือนเริ่มสัญญาใหม่";
     const title="รับชำระเงิน · "+year;
     const mark=cell=>!cell?"—":cell.paid?"✓":"□";
     const amount=value=>value==null?"":Number(value).toLocaleString("en-US",{maximumFractionDigits:2});

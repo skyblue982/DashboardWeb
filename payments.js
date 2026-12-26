@@ -23,7 +23,7 @@
         <button id="payDownload" aria-haspopup="dialog" disabled>Download</button>
       </div>
     </div>
-    <div class="pay-key">${names.map((n,i)=>`<span>${tag(i,true)}${n}</span>`).join("")}<span>${tag(0,true)}จ่ายแล้ว</span><span>${tag(0,false)}ยังไม่จ่าย</span><span><b class="renew-key"></b>เดือนต่อสัญญา</span></div>
+    <div class="pay-key">${names.map((n,i)=>`<span>${tag(i,true)}${n}</span>`).join("")}<span>${tag(0,true)}จ่ายแล้ว</span><span>${tag(0,false)}ยังไม่จ่าย</span><span><b class="renew-key"></b>เดือนเริ่มสัญญาใหม่</span></div>
     </div>
     <div id="payNotice" role="status">กำลังโหลดข้อมูล…</div>
     <div class="pay-scroll"><table><thead></thead><tbody></tbody></table></div>
@@ -148,14 +148,12 @@
   }
   function renewalMonths(room){
     const leases=room.room_leases;
-    const result=new Set();
-    for(const [i,lease] of leases.entries()){
-      const next=leases[i+1];
-      if(next)result.add(next.starts.slice(0,7));
-      else if(!lease.vacant_after&&lease.ends){
-        const [y,m]=lease.ends.split("-").map(Number);
-        result.add(new Date(Date.UTC(y,m,1)).toISOString().slice(0,7));
-      }
+    const result=new Set(leases.map(lease=>lease.starts.slice(0,7)));
+    // Only project the next start when no later contract has been recorded.
+    const latest=leases.at(-1);
+    if(latest?.ends&&!latest.vacant_after){
+      const [y,m]=latest.ends.split("-").map(Number);
+      result.add(new Date(Date.UTC(y,m,1)).toISOString().slice(0,7));
     }
     return result;
   }
@@ -267,7 +265,7 @@
         const cells=data.map((group,j)=>{
           const renewal=renewals.has(dates[j].slice(0,7));
           const frame=renewal?` class="renew ${detailed?["first","middle","last"][i]:"first last"}"`:"";
-          const title=code+" "+MONTH_NAMES[j].label+" "+year.value+(renewal?" · เดือนต่อสัญญา":"");
+          const title=code+" "+MONTH_NAMES[j].label+" "+year.value+(renewal?" · เดือนเริ่มสัญญาใหม่":"");
           if(beforeStart[j]){
             const label=title+" · ไม่มีงวดตามสัญญา";
             return `<td${frame}><button class="pay-cell pay-before-start" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}">—</button></td>`;
