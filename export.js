@@ -20,6 +20,154 @@
     ctx.drawImage(image,115,828,1030,252,85,22,142,35);
   }
   let report;
+  async function loadExcel(){
+    if (!window.ExcelJS) await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="assets/exceljs.min.js";
+      script.onload=resolve;
+      script.onerror=reject;
+      document.head.append(script);
+    });
+  }
+  const picker=el("#exportMonths"),all=el("#allMonths");
+  const originalTitle=el("#exportTitle").textContent;
+  picker.querySelector("div").innerHTML=months.map((m,i)=>`<label><input type="checkbox" value="${i}">${m}</label>`).join("");
+  const boxes=[...picker.querySelectorAll("div input")];
+  const selectedMonths=()=>boxes.filter(b=>b.checked).map(b=>+b.value);
+  picker.onchange=e=>{
+    if(e.target===all) boxes.forEach(b=>b.checked=all.checked);
+    const n=selectedMonths().length;
+    all.checked=n===12;
+    all.indeterminate=n>0&&n<12;
+    message.textContent=n?"":"กรุณาเลือกอย่างน้อย 1 เดือน";
+  };
+  document.addEventListener("payment-report",({detail})=>{
+    report={...detail,payments:true,name:"SIRI-CHU-payments-"+detail.year};
+    picker.hidden=false;
+    all.indeterminate=false;
+    all.checked=true;
+    boxes.forEach(b=>b.checked=true);
+    el("#exportTitle").textContent="ดาวน์โหลดรายงานรับชำระเงิน";
+    el("#exportInfo").textContent="ปี "+report.year+" · "+report.context+" · แบบละเอียด";
+    message.textContent="";
+    modal.showModal();
+  });
+  modal.addEventListener("close",()=>{
+    picker.hidden=true;
+    el("#exportTitle").textContent=originalTitle;
+  });
+
+  async function paymentFile(report,ext,indices){
+    const {lines,year,context,names,paint}=report;
+    const heads=["ห้อง","รายการ","ค่าคอมฯ",...indices.map(i=>months[i])];
+    const legend="✓ จ่ายแล้ว    □ ยังจ่ายไม่ครบ    — ไม่มีงวด    กรอบทอง = เดือนต่อสัญญา";
+    const title="รับชำระเงิน · "+year;
+    const mark=cell=>!cell?"—":cell.paid?"✓":"□";
+    const amount=value=>value==null?"":Number(value).toLocaleString("en-US",{maximumFractionDigits:2});
+    const dayLabel=r=>r.day?"จ่ายทุกวันที่ "+r.day:"ยังไม่ระบุวันจ่าย";
+    const groups=lines.map(r=>{
+      const fee=r.fees(indices);
+      const feeMark=!fee.label?"—":fee.status==="mixed"?"◩":fee.hasPaid?"✓":"□";
+      return {...r,fee,feeMark,selected:indices.map(i=>r.cells[i])};
+    });
+    if(ext==="xlsx"){
+      await loadExcel();
+      const book=new ExcelJS.Workbook();
+      const sheet=book.addWorksheet("รับชำระเงิน",{views:[{state:"frozen",xSplit:3,ySplit:4}]});
+      sheet.columns=heads.map((_,i)=>({width:[24,15,23][i]||17}));
+      const fill=rgb=>({type:"pattern",pattern:"solid",fgColor:{argb:"FF"+rgb}});
+      const gold={style:"medium",color:{argb:"FFBE881E"}};
+      function style(c,bg,ink="153B2B",bold=false){
+        c.font={name:"Tahoma",size:11,bold,color:{argb:"FF"+ink}};
+        c.fill=fill(bg);
+        c.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+      }
+      function value(c,num,symbol){
+        c.value=num==null?symbol:Number(num);
+        if(num!=null)c.numFmt='"'+symbol+' " #,##0.00';
+      }
+      for(const text of ["SIRI CHU · "+title,context,legend]){
+        const row=sheet.addRow([text]);
+        sheet.mergeCells(row.number,1,row.number,heads.length);
+        style(row.getCell(1),"EFF6F0","004A2B",row.number===1);
+        row.height=26;
+      }
+      const header=sheet.addRow(heads);
+      header.height=28;
+      header.eachCell(c=>style(c,"004A2B","FFFFFF",true));
+      groups.forEach((r,n)=>{
+        const bg=n%2?"F1F7F3":"FFFFFF",start=5+n*3;
+        names.forEach((name,i)=>{
+          const row=sheet.getRow(start+i);
+          row.height=25;
+          row.getCell(2).value=name;
+          style(row.getCell(2),bg,paint[i].slice(1),true);
+          r.selected.forEach(({renewal,bills},j)=>{
+            const c=row.getCell(4+j),bill=bills[i];
+            style(c,bg,bill?.paid?paint[i].slice(1):"586B62");
+            value(c,bill?.amount,mark(bill));
+            if(renewal)c.border={left:gold,right:gold,top:i===0?gold:undefined,bottom:i===2?gold:undefined};
+          });
+        });
+        const row=sheet.getRow(start);
+        sheet.mergeCells(start,1,start+2,1);
+        row.getCell(1).value=[r.code,amount(r.price)||"—",dayLabel(r)].join("\n");
+        style(row.getCell(1),bg,"004A2B",true);
+        sheet.mergeCells(start,3,start+1,3);
+        style(row.getCell(3),bg,"004A2B",true);
+        value(row.getCell(3),r.fee.hasPaid?r.fee.sum:null,r.feeMark);
+        const label=sheet.getRow(start+2).getCell(3);
+        label.value=r.fee.label;
+        style(label,bg);
+      });
+      return new Blob([await book.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    }
+    const logo=await loadLogo();
+    await document.fonts.ready;
+    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+    const widths=[176,108,184,...indices.map(()=>126)];
+    const width=widths.reduce((a,b)=>a+b,0)+48, height=177+groups.length*108;
+    const scale=Math.min(2,12000/height);
+    canvas.width=width*scale;canvas.height=height*scale;
+    ctx.scale(scale,scale);
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);
+    drawLogo(ctx,logo);
+    function text(s,x,y,w,size=16,color="#133d2c",bold=false){
+      ctx.font=(bold?"bold ":"")+size+"px Tahoma, sans-serif";
+      ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText(s,x,y,w-10);
+    }
+    text(title,width-176,27,300,23,"#004a2b",true);
+    text(context,width-176,54,300,14);
+    text(legend,width/2,88,width-40,15);
+    ctx.fillStyle="#004a2b";ctx.fillRect(24,110,width-48,43);
+    let x=24;
+    heads.forEach((h,i)=>{text(h,x+widths[i]/2,132,widths[i],17,"white",true);x+=widths[i]});
+    groups.forEach((r,n)=>{
+      const y=153+n*108;
+      ctx.fillStyle=n%2?"#f1f7f3":"#fff";ctx.fillRect(24,y,width-48,108);
+      ctx.fillStyle="#cbded1";ctx.fillRect(24,y+107,width-48,1);
+      const roomX=24+widths[0]/2,feeX=24+widths[0]+widths[1]+widths[2]/2;
+      text(r.code,roomX,y+28,widths[0],18,"#004a2b",true);
+      text(amount(r.price)||"—",roomX,y+55,widths[0]);
+      text(dayLabel(r),roomX,y+80,widths[0],14);
+      text(r.feeMark+" "+(r.fee.hasPaid?amount(r.fee.sum):""),feeX,y+42,widths[2],17,"#004a2b",true);
+      text(r.fee.label,feeX,y+70,widths[2],14);
+      names.forEach((name,i)=>text(name,24+widths[0]+widths[1]/2,y+18+i*36,widths[1],16,paint[i],true));
+      x=feeX+widths[2]/2;
+      r.selected.forEach(({renewal,bills},j)=>{
+        const w=widths[j+3];
+        bills.forEach((bill,i)=>text(mark(bill)+" "+amount(bill?.amount),x+w/2,y+18+i*36,w,16,bill?.paid?paint[i]:"#53685b"));
+        if(renewal){
+          ctx.strokeStyle="#be881e";ctx.lineWidth=2;
+          ctx.beginPath();ctx.roundRect(x+2,y+3,w-4,101,8);ctx.stroke();
+        }
+        x+=w;
+      });
+    });
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("PNG"))));
+  }
+
 
   el("#download").onclick = () => {
     const count = reportRows.filter(r=>!r.kind).length;
@@ -69,11 +217,7 @@
   async function monthlyFile(report, ext) {
     const {headers,lines,context,note}=report;
     if (ext==="xlsx") {
-      if (!window.ExcelJS) await new Promise((resolve,reject)=>{
-        const script=document.createElement("script");
-        script.src="assets/exceljs.min.js";script.onload=resolve;script.onerror=reject;
-        document.head.append(script);
-      });
+      await loadExcel();
       const book=new ExcelJS.Workbook();
       const sheet=book.addWorksheet("ผลตอบแทนรายเดือน",{views:[{state:"frozen",xSplit:1,ySplit:4}]});
       const count=1+(headers.length-1)*2;
@@ -184,13 +328,7 @@
   }
 
   async function excel({context,lines,note}) {
-    if (!window.ExcelJS) await new Promise((resolve,reject)=>{
-      const script=document.createElement("script");
-      script.src="assets/exceljs.min.js";
-      script.onload=resolve;
-      script.onerror=reject;
-      document.head.append(script);
-    });
+    await loadExcel();
     const book=new ExcelJS.Workbook();
     const sheet=book.addWorksheet("ผลตอบแทนรายห้อง",{views:[{state:"frozen",xSplit:1,ySplit:3}]});
     sheet.columns=[30,24,32,21,20,19,18,18,20,14].map(width=>({width}));
@@ -230,10 +368,13 @@
   modal.oncancel=e=>{if(choices[0].disabled)e.preventDefault()};
   for (const button of choices) button.onclick=async()=>{
     const ext=button.dataset.format;
+    const indices=selectedMonths();
+    if(report.payments&&!indices.length)return;
+    picker.disabled=true;
     modal.querySelectorAll("button").forEach(b=>b.disabled=true);
     message.textContent="กำลังสร้างไฟล์…";
     try {
-      const blob=await (report.monthly?monthlyFile(report,ext):(ext==="png"?png:excel)(report));
+      const blob=await (report.payments?paymentFile(report,ext,indices):report.monthly?monthlyFile(report,ext):(ext==="png"?png:excel)(report));
       const link=document.createElement("a");
       link.href=URL.createObjectURL(blob);
       link.download=report.name+"."+ext;
@@ -246,6 +387,7 @@
       console.error(error);
       message.textContent="สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
     } finally {
+      picker.disabled=false;
       modal.querySelectorAll("button").forEach(b=>b.disabled=false);
     }
   };

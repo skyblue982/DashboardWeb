@@ -135,3 +135,26 @@
 #payDialog .daily-range label{min-width:0}
 #payDialog .daily-box fieldset{margin:0}
 @media(max-width:400px){#payDialog .daily-range{grid-template-columns:1fr}}
+.pay-actions{display:flex;align-items:center;gap:.55em;margin-left:auto;min-width:0}
+#payments .pay-actions #paySearch{width:100%;flex:1;min-width:0;height:2.6em}
+#payments #payDownload{display:flex;align-items:center;gap:.4em;border-radius:9px;background:var(--green);color:white;height:2.6em;padding:0 .85em;font-weight:600}
+#payDownload svg{width:1.2em;fill:none;stroke:currentColor;stroke-width:1.8}
+#payments #payDownload:hover{background:#146342}
+@media(min-width:1000px){
+ .pay-actions{grid-area:2 / 6 / 3 / 8;width:100%;max-width:25em}
+ .pay-key{grid-column:1 / 6;gap:1.1em}
+}
+@media(max-width:999px){.pay-actions{flex:1 1 19em;grid-column:1 / -1;width:100%}}
+.renew-key{width:1.35em;height:1.15em;border:2px solid #be881e;border-radius:4px}
+.pay-scroll td.renew{position:relative}
+.pay-scroll td.renew:after{content:"";position:absolute;inset:-1px 1px;border:2px solid #be881e;border-width:0 2px;pointer-events:none}
+.pay-scroll td.renew.first:after{top:2px;border-top-width:2px;border-top-left-radius:8px;border-top-right-radius:8px}
+.pay-scroll td.renew.last:after{bottom:2px;border-bottom-width:2px;border-bottom-left-radius:8px;border-bottom-right-radius:8px}
+#exportMonths{border:none;padding:0;margin:0 0 16px;min-width:0}
+#exportMonths legend{font-weight:bold;padding:0}
+#exportMonths label{display:flex;align-items:center;gap:6px;cursor:pointer;padding:7px 4px}
+#exportMonths input{accent-color:var(--green);width:17px;height:17px;margin:0}
+#exportMonths div{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#exportMonths div label{border:1px solid #d1ded6;border-radius:7px;justify-content:center;font-size:14px}
+#exportMonths div label:has(:checked){background:#edf7ef;color:var(--green)}
+@media(max-width:380px){#exportMonths div{grid-template-columns:repeat(3,1fr)}}

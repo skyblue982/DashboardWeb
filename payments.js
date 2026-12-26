@@ -19,9 +19,11 @@
       <select id="payYear" aria-label="ปี"></select>
       <select id="payStatus" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option value="yes">จ่ายครบ</option><option value="no">ยังจ่ายไม่ครบ</option></select>
       <select id="payMonth" aria-label="เดือนที่กรองสถานะ" hidden></select>
-      <input id="paySearch" type="search" placeholder="ค้นหาเลขห้อง" aria-label="ค้นหาเลขห้อง">
+      <div class="pay-actions"><input id="paySearch" type="search" placeholder="ค้นหาเลขห้อง" aria-label="ค้นหาเลขห้อง">
+        <button id="payDownload" aria-haspopup="dialog" disabled>Download</button>
+      </div>
     </div>
-    <div class="pay-key">${names.map((n,i)=>`<span>${tag(i,true)}${n}</span>`).join("")}<span>${tag(0,true)}จ่ายแล้ว</span><span>${tag(0,false)}ยังไม่จ่าย</span></div>
+    <div class="pay-key">${names.map((n,i)=>`<span>${tag(i,true)}${n}</span>`).join("")}<span>${tag(0,true)}จ่ายแล้ว</span><span>${tag(0,false)}ยังไม่จ่าย</span><span><b class="renew-key"></b>เดือนต่อสัญญา</span></div>
     </div>
     <div id="payNotice" role="status">กำลังโหลดข้อมูล…</div>
     <div class="pay-scroll"><table><thead></thead><tbody></tbody></table></div>
@@ -81,6 +83,7 @@
     year.replaceChildren(...[...years].sort().reverse().map(y=>new Option("ปี "+y,y)));
     year.value=oldYear||current.slice(0,4);
     ready=false;
+    download.disabled=true;
     notice.textContent=silent?"":"กำลังโหลดข้อมูล…";
     root.querySelector(".pay-scroll").inert=true;
     try {
@@ -143,17 +146,37 @@
       .map(p=>({...p,tx:saved.find(t=>t.id===p.id),lease:room.room_leases.find(l=>l.id===p.lease_id)}))
       .sort((a,b)=>a.due.localeCompare(b.due));
   }
-  function commissionCell(room){
-    const fees=feeRows(room),paid=fees.filter(f=>f.tx);
+  function renewalMonths(room){
+    const leases=room.room_leases;
+    const result=new Set();
+    for(const [i,lease] of leases.entries()){
+      const next=leases[i+1];
+      if(next)result.add(next.starts.slice(0,7));
+      else if(!lease.vacant_after&&lease.ends){
+        const [y,m]=lease.ends.split("-").map(Number);
+        result.add(new Date(Date.UTC(y,m,1)).toISOString().slice(0,7));
+      }
+    }
+    return result;
+  }
+
+  function feeMonth(fee){
+    return (fee.lease?.starts||fee.due).slice(0,7);
+  }
+  function commissionInfo(fees){
+    const paid=fees.filter(f=>f.tx);
     const sum=paid.reduce((n,f)=>n+Number(f.tx.amount),0);
-    const date=fees[0]?.due;
-    const label=fees.length>1?"จ่ายแล้ว "+paid.length+"/"+fees.length:date?
-      (fees[0].lease?"กำหนด ":"ลงวันที่ ")+Number(date.slice(8))+" "+months[Number(date.slice(5,7))-1]:"";
+    const labels=[...new Set(fees.map(f=>months[+feeMonth(f).slice(5)-1]))];
+    const label=fees.length?"สัญญาใหม่ "+labels.join(", "):"";
     const status=paid.length===fees.length?"true":paid.length?"mixed":"false";
+    return {sum,label,status,hasPaid:paid.length>0};
+  }
+  function commissionCell(room,fees){
+    const {sum,label,status,hasPaid}=commissionInfo(fees);
     const title=esc("ค่าคอมฯ ห้อง "+room.room_code+" "+label+" · จ่ายแล้ว "+fmt(sum)+" บาท");
-    return `<td class="commission" rowspan="${detailed?3:1}">${date?
+    return `<td class="commission" rowspan="${detailed?3:1}">${fees.length?
       `<button type="button" data-commission role="checkbox" aria-checked="${status}" aria-label="${title}" title="${title}">
-        <span class="commission-status" aria-hidden="true"><span class="tick ${paid.length?"checked":""}">${status==="mixed"?"−":paid.length?"✓":""}</span>${paid.length?fmt(sum):""}</span>
+        <span class="commission-status" aria-hidden="true"><span class="tick ${hasPaid?"checked":""}">${status==="mixed"?"−":hasPaid?"✓":""}</span>${hasPaid?fmt(sum):""}</span>
         <small class="pay-day">${label}</small></button>`:"—"}</td>`;
   }
   function editCommission(room){
@@ -198,7 +221,23 @@
     form.oninput=totals;
     totals();
   }
+  const download=el("#payDownload");
+  download.prepend(el("#download svg").cloneNode(true));
+  let visibleRooms=[];
+  download.onclick=()=>{
+    const context=[owner.selectedOptions[0].text,visibleRooms.length+" ห้อง"].join(" · ");
+    const lines=visibleRooms.map(({room,price,day,fees,renewals,data,beforeStart})=>({
+      code:room.room_code,price,day,
+      fees:indices=>commissionInfo(fees.filter(f=>indices.includes(+feeMonth(f).slice(5)-1))),
+      cells:data.map((items,j)=>({
+        renewal:renewals.has(year.value+"-"+MONTH_NAMES[j].value),
+        bills:items.map((item,i)=>beforeStart[j]?null:{paid:isPaid(item,i),amount:item?.amount??null})
+      }))
+    }));
+    document.dispatchEvent(new CustomEvent("payment-report",{detail:{year:year.value,context,lines,names,paint}}));
+  };
   function render() {
+    visibleRooms=[];
     status.disabled=!ready;
     month.hidden=!status.value;
     const dates=MONTH_NAMES.map(m=>year.value+"-"+m.value+"-01");
@@ -215,15 +254,20 @@
       const selected=Number(month.value)-1;
       if(status.value&&(beforeStart[selected]||data[selected].every(isPaid)!==(status.value==="yes")))return "";
       const day=dueDay(room);
-      const price=`<button class="pay-rate" data-price title="ตั้งอัตราค่าเช่า">${fmt(rate(room,displayMonth+"-01")??displayLease(room)?.rent)} ${pencil}</button>
+      const fees=feeRows(room),renewals=renewalMonths(room);
+      const monthlyRate=rate(room,displayMonth+"-01")??displayLease(room)?.rent;
+      visibleRooms.push({room,price:monthlyRate,day,fees,renewals,data,beforeStart});
+      const price=`<button class="pay-rate" data-price title="ตั้งอัตราค่าเช่า">${fmt(monthlyRate)} ${pencil}</button>
         <small class="pay-day">${day?"จ่ายทุกวันที่ "+day:"ยังไม่ระบุวันจ่าย"}</small>`;
       const code=esc(room.room_code);
       return (detailed?kinds:["all"]).map((k,i)=>{
         const cells=data.map((group,j)=>{
-          const title=code+" "+MONTH_NAMES[j].label+" "+year.value;
+          const renewal=renewals.has(dates[j].slice(0,7));
+          const frame=renewal?` class="renew ${detailed?["first","middle","last"][i]:"first last"}"`:"";
+          const title=code+" "+MONTH_NAMES[j].label+" "+year.value+(renewal?" · เดือนต่อสัญญา":"");
           if(beforeStart[j]){
             const label=title+" · ไม่มีงวดตามสัญญา";
-            return `<td><button class="pay-cell pay-before-start" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}">—</button></td>`;
+            return `<td${frame}><button class="pay-cell pay-before-start" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}">—</button></td>`;
           }
           const describe=group.map((item,n)=>names[n]+" "+(!ready&&n?"ไม่พร้อม":isPaid(item,n)?"จ่ายแล้ว "+(item.amount==null?"":fmt(item.amount)):"ยังไม่จ่าย"+(item?.amount!=null?" "+fmt(item.amount):"")));
           if(group[0]?.daily){
@@ -235,14 +279,15 @@
           const content=detailed
             ? (!ready&&i?"—":`<span class="tick ${isPaid(item,i)?"checked":""}">${isPaid(item,i)?"✓":""}</span>${item?.amount!=null?fmt(item.amount):""}`)
             : group.map((entry,n)=>!ready&&n?'<i class="unknown">–</i>':tag(n,isPaid(entry,n))).join("");
-          return `<td><button class="pay-cell" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}" ${detailed&&i&&!ready?"disabled":""}>${content}</button></td>`;
+          return `<td${frame}><button class="pay-cell" title="${label}" aria-label="${label}" data-date="${dates[j]}" data-kind="${k}" ${detailed&&i&&!ready?"disabled":""}>${content}</button></td>`;
         }).join("");
         const heading=detailed
           ? (i?"":`<th rowspan="3">${code}${price}</th>`)+`<td class="pay-type">${tag(i,true)}${names[i]}</td>`
           : `<th>${code}</th><td>${price}</td>`;
-        return `<tr data-room="${room.id}" class="${i?"":"group-start"}" style="--bill:${paint[i]}">${heading}${i?"":commissionCell(room)}${cells}</tr>`;
+        return `<tr data-room="${room.id}" class="${i?"":"group-start"}" style="--bill:${paint[i]}">${heading}${i?"":commissionCell(room,fees)}${cells}</tr>`;
       }).join("");
     }).join("")||'<tr><td colspan="15">ไม่พบห้องที่ตรงกับเงื่อนไข</td></tr>';
+    download.disabled=!ready||!visibleRooms.length;
   }
 
   function openForm(title,body,submit) {
