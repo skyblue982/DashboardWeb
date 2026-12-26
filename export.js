@@ -73,8 +73,13 @@
     if(ext==="xlsx"){
       await loadExcel();
       const book=new ExcelJS.Workbook();
-      const sheet=book.addWorksheet("รับชำระเงิน",{views:[{state:"frozen",xSplit:3,ySplit:4}]});
-      sheet.columns=heads.map((_,i)=>({width:[24,15,23][i]||17}));
+      const sheet=book.addWorksheet("รับชำระเงิน",{
+        views:[{state:"frozen",xSplit:3,ySplit:4,showGridLines:false}],
+        pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"1:4"}
+      });
+      sheet.columns=heads.map((_,i)=>({width:[23,15,23][i]||17}));
+      const divider={style:"thin",color:{argb:"FFBCD5C8"}};
+      const inks=["126B42","A65100","006B9D"];
       const fill=rgb=>({type:"pattern",pattern:"solid",fgColor:{argb:"FF"+rgb}});
       const gold={style:"medium",color:{argb:"FFBE881E"}};
       function style(c,bg,ink="153B2B",bold=false){
@@ -86,39 +91,69 @@
         c.value=num==null?symbol:Number(num);
         if(num!=null)c.numFmt='"'+symbol+' " #,##0.00';
       }
-      for(const text of ["SIRI CHU · "+title,context,legend]){
-        const row=sheet.addRow([text]);
-        sheet.mergeCells(row.number,1,row.number,heads.length);
-        style(row.getCell(1),"EFF6F0","004A2B",row.number===1);
-        row.height=26;
+      // Embed the same horizontal lockup as the PNG, at triple resolution.
+      const logo=document.createElement("canvas");
+      logo.width=780;logo.height=228;
+      const brush=logo.getContext("2d");
+      brush.scale(3,3);
+      drawLogo(brush,await loadLogo());
+      const image=book.addImage({base64:logo.toDataURL("image/png"),extension:"png"});
+      sheet.mergeCells("A1:B2");
+      style(sheet.getCell("A1"),"FFFFFF");
+      sheet.addImage(image,{tl:{col:0,row:0},br:{col:2,row:2},editAs:"oneCell"});
+      function heading(index,first,text,height,size,bg,ink){
+        sheet.mergeCells(index,first,index,heads.length);
+        const row=sheet.getRow(index),cell=row.getCell(first);
+        row.height=height;
+        cell.value=text;
+        style(cell,bg,ink,index===1);
+        cell.font={...cell.font,size};
+        cell.alignment={horizontal:"left",vertical:"middle",indent:1,wrapText:true};
       }
+      heading(1,3,"รายงานรับชำระเงิน · "+year,33,16,"FFFFFF","004A2B");
+      heading(2,3,context,25,11,"FFFFFF","446255");
+      heading(3,1,legend,heads.length<6?36:24,10,"E5F2EB","27523F");
       const header=sheet.addRow(heads);
-      header.height=28;
+      header.height=29;
       header.eachCell(c=>style(c,"004A2B","FFFFFF",true));
       groups.forEach((r,n)=>{
-        const bg=n%2?"F1F7F3":"FFFFFF",start=5+n*3;
+        const bg=n%2?"EDF6F1":"FFFFFF",start=5+n*3;
         names.forEach((name,i)=>{
           const row=sheet.getRow(start+i);
-          row.height=25;
+          row.height=23;
           row.getCell(2).value=name;
-          style(row.getCell(2),bg,paint[i].slice(1),true);
+          style(row.getCell(2),bg,inks[i],true);
+          if(i===2)row.getCell(2).border={bottom:divider};
           r.selected.forEach(({renewal,bills},j)=>{
             const c=row.getCell(4+j),bill=bills[i];
-            style(c,bg,bill?.paid?paint[i].slice(1):"586B62");
+            style(c,bg,bill?.paid?inks[i]:"61736B");
             value(c,bill?.amount,mark(bill));
             if(renewal)c.border={left:gold,right:gold,top:i===0?gold:undefined,bottom:i===2?gold:undefined};
+            else if(i===2)c.border={bottom:divider};
           });
         });
         const row=sheet.getRow(start);
-        sheet.mergeCells(start,1,start+2,1);
-        row.getCell(1).value=[r.code,amount(r.price)||"—",dayLabel(r)].join("\n");
-        style(row.getCell(1),bg,"004A2B",true);
+        const room=row.getCell(1);
+        room.value=r.code;
+        style(room,bg,"004A2B",true);
+        room.font={...room.font,size:13};
+        const price=sheet.getRow(start+1).getCell(1);
+        price.value=r.price==null?"—":Number(r.price);
+        price.numFmt='#,##0.00" บาท"';
+        style(price,bg);
+        const day=sheet.getRow(start+2).getCell(1);
+        day.value=dayLabel(r);
+        style(day,bg,"446255");
+        day.font={...day.font,size:10};
+        day.border={bottom:divider};
         sheet.mergeCells(start,3,start+1,3);
         style(row.getCell(3),bg,"004A2B",true);
         value(row.getCell(3),r.fee.hasPaid?r.fee.sum:null,r.feeMark);
         const label=sheet.getRow(start+2).getCell(3);
         label.value=r.fee.label;
-        style(label,bg);
+        style(label,bg,"446255");
+        label.font={...label.font,size:10};
+        label.border={bottom:divider};
       });
       return new Blob([await book.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     }

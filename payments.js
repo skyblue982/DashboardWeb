@@ -250,7 +250,10 @@
     root.querySelector("thead").innerHTML=`<tr><th>ห้อง</th><th>${detailed?"รายการ":"ค่าเช่า/เดือน"}</th><th>ค่าคอมฯ</th>${months.map(m=>`<th>${m}</th>`).join("")}</tr>`;
     root.querySelector("tbody").innerHTML=rooms.map(room=>{
       const data=dates.map(d=>entries(room,d));
-      const beforeStart=data.map((group,j)=>!group.some(Boolean)&&!hasRegularDue(room,dates[j]));
+      // Imported zero rent entries are placeholders. Keep their IDs for edits.
+      const beforeStart=data.map(([rent,power,water],j)=>
+        !hasRegularDue(room,dates[j]) && !Number(rent?.amount) && !rent?.daily && !power && !water
+      );
       const selected=Number(month.value)-1;
       if(status.value&&(beforeStart[selected]||data[selected].every(isPaid)!==(status.value==="yes")))return "";
       const day=dueDay(room);
